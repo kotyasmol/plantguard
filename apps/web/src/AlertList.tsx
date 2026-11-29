@@ -32,7 +32,7 @@ export function AlertList({ alerts, plants, loading, error, pending, onRead, onR
               <span>{plants.find((plant) => plant.id === alert.plant_id)?.nickname ?? "Растение"} · {alert.severity === "critical" ? "Критично" : "Предупреждение"}</span>
               <time dateTime={alert.occurred_at}>{new Date(alert.occurred_at).toLocaleString("ru-RU")}</time>
               {alert.acknowledged_at ? <span>Прочитано</span> : (
-                <button className="button" disabled={loading || pending !== null} onClick={() => onRead(alert.id)}>
+                <button className="button button-mint" disabled={loading || pending !== null} onClick={() => onRead(alert.id)}>
                   {pending === alert.id ? "Сохраняем…" : "Отметить прочитанным"}
                 </button>
               )}

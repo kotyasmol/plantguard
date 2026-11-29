@@ -201,6 +201,7 @@ describe("PlantGuard workflow", () => {
     fireEvent.click(await mobile.findByRole("button", { name: /Уведомления.*1/ }));
     expect(await screen.findByText("Низкая влажность")).toBeVisible();
     const read = screen.getByRole("button", { name: "Отметить прочитанным" });
+    expect(read).toHaveClass("button-mint");
     await waitFor(() => expect(read).toBeEnabled());
     fireEvent.click(read);
     expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось отметить");
