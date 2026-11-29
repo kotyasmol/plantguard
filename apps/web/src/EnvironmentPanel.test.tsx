@@ -33,18 +33,21 @@ it("loads history, accepts a zero humidity reading and charts only measured valu
   expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/plants/fern/environment-readings",
     expect.objectContaining({ method: "POST", body: '{"humidity_pct":0}' }));
   expect(screen.getByRole("img", { name: "График влажности" }).querySelectorAll("circle")).toHaveLength(2);
+  expect(screen.getByText("25 %")).toBeVisible();
+  expect(screen.getByText("0 %")).toBeVisible();
   expect(screen.getByText(/Последнее значение 0 %/)).toBeVisible();
   fireEvent.change(screen.getByLabelText("Показатель на графике"), { target: { value: "temperature_c" } });
   expect(screen.getByText("Для этого показателя пока нет измерений.")).toBeVisible();
 });
 
 it("retries loading history and keeps the entered temperature after a failed save", async () => {
-  const reading = { id: "r1", plant_id: "fern", occurred_at: "2026-11-27T10:00:00Z", humidity_pct: null, temperature_c: -5 };
+  const reading = { id: "r1", plant_id: "fern", occurred_at: "2026-11-27T10:00:00Z", humidity_pct: null, temperature_c: -5.25 };
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(response({}, false))
     .mockResolvedValueOnce(response([reading])).mockResolvedValueOnce(response({}, false)));
   openPanel();
   fireEvent.click(await screen.findByRole("button", { name: "Повторить" }));
   expect(await screen.findByRole("img", { name: "График температуры" })).toBeVisible();
+  expect(screen.getByText("-5,25 °C")).toBeVisible();
   const input = screen.getByLabelText("Температура, °C");
   fireEvent.change(input, { target: { value: "-3.25" } });
   fireEvent.click(screen.getByRole("button", { name: "Сохранить показания" }));

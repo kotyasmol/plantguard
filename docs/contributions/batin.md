@@ -19,6 +19,7 @@
 | 2026-11-28 | Добавлен мобильный браузерный тест расписания ухода с проверкой срока по фактическому поливу и сохранения настроек. | `test: verify mobile care reminders in Chromium` | `e2e/care-reminders.spec.ts`, `docs/testing.md` |
 | 2026-11-29 | Добавлено обновление счётчика уведомлений в открытой карточке растения и при возвращении на вкладку. | `feat: refresh plant alerts while the workspace is open` | `App.tsx`, `App.test.tsx`, `api.ts`, `docs/architecture.md` |
 | 2026-11-29 | На локальном Docker-стенде в Chromium проверен полный путь уведомления. После ввода влажности 8% счётчик обновился через 30,0 с (один прогон). После отметки и перезагрузки страницы уведомление осталось прочитанным. | `docs: record the alert workflow rehearsal` | `docs/contributions/batin.md` |
+| 2026-11-29 | У каждой точки графика показаны значение с единицей измерения, дата и время. Длинную историю можно прокручивать по горизонтали. | `feat: label environment chart readings` | `EnvironmentPanel.tsx`, `EnvironmentPanel.test.tsx`, `styles.css` |
 
 ## В планах
 
