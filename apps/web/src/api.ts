@@ -196,8 +196,8 @@ export type PlantAlert = {
   acknowledged_at: string | null;
 };
 
-export function listAlerts(token: string): Promise<PlantAlert[]> {
-  return request("/api/v1/alerts", {}, token);
+export function listAlerts(token: string, signal?: AbortSignal): Promise<PlantAlert[]> {
+  return request("/api/v1/alerts", { signal }, token);
 }
 
 export type EnvironmentReading = {

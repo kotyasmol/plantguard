@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -93,6 +93,42 @@ describe("PlantGuard workflow", () => {
     expect(screen.getByLabelText("Электронная почта")).toBeVisible();
     expect(screen.getByLabelText("Пароль")).toBeVisible();
     expect(screen.getByText(/фотографии доступны только после входа/i)).toBeVisible();
+  });
+
+  it("refreshes the badge on the plant card, pauses while hidden and stops on logout", async () => {
+    localStorage.setItem("plantguard_access_token", "session");
+    let requests = 0;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("/alerts")) {
+        requests++;
+        return json(requests === 1 ? [] : [{ id: "new-alert", acknowledged_at: null }]);
+      }
+      if (url.endsWith("/plants")) return json([plant]);
+      if (url.endsWith("/history")) return json(emptyHistory);
+      return json(emptySchedule);
+    }));
+    vi.useFakeTimers();
+    try {
+      await act(async () => { render(<App />); });
+      const nav = within(screen.getByRole("navigation", { name: "Основная навигация" }));
+      expect(nav.getByRole("button", { name: "Уведомления" })).toBeVisible();
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(nav.getByRole("button", { name: /Уведомления.*1/ })).toBeVisible();
+      hidden.mockReturnValue(true);
+      fireEvent(document, new Event("visibilitychange"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(90_000); });
+      expect(requests).toBe(2);
+      hidden.mockReturnValue(false);
+      await act(async () => { fireEvent(document, new Event("visibilitychange")); });
+      expect(requests).toBe(3);
+      fireEvent.click(screen.getByRole("button", { name: "Выйти" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(requests).toBe(3);
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+    }
   });
 
   it("updates the watering deadline after recording care and lets the owner disable it", async () => {

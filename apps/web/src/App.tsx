@@ -80,6 +80,7 @@ export function App() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [alertsLoading, setAlertsLoading] = useState(false);
   const [alertsError, setAlertsError] = useState<string | null>(null);
+  const [alertLoadFailed, setAlertLoadFailed] = useState(false);
   const [readingAlert, setReadingAlert] = useState<string | null>(null);
   const [alertsRevision, refreshAlerts] = useState(0);
   const currentSession = useRef(token);
@@ -87,19 +88,44 @@ export function App() {
   useEffect(() => {
     currentSession.current = token;
     if (!token) return;
-    let active = true;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let inFlight = false;
     setAlertsLoading(true);
     setAlertsError(null);
-    listAlerts(token).then((items) => {
-      if (active) setAlerts(items);
-    }).catch((reason) => {
-      if (!active) return;
-      if (reason instanceof ApiError && reason.status === 401) handleRequestError(reason, "");
-      else setAlertsError("Не удалось загрузить уведомления.");
-    }).finally(() => {
-      if (active) setAlertsLoading(false);
-    });
-    return () => { active = false; };
+    setAlertLoadFailed(false);
+    async function refresh() {
+      if (!token || document.hidden || inFlight || controller.signal.aborted) return;
+      inFlight = true;
+      try {
+        const items = await listAlerts(token, controller.signal);
+        if (!controller.signal.aborted) {
+          setAlerts(items);
+          setAlertLoadFailed(false);
+        }
+      } catch (reason) {
+        if (controller.signal.aborted) return;
+        if (reason instanceof ApiError && reason.status === 401) handleRequestError(reason, "");
+        else setAlertLoadFailed(true);
+      } finally {
+        inFlight = false;
+        if (!controller.signal.aborted) {
+          setAlertsLoading(false);
+          if (!document.hidden) timer = window.setTimeout(refresh, 30_000);
+        }
+      }
+    }
+    function visibilityChanged() {
+      window.clearTimeout(timer);
+      if (!document.hidden) void refresh();
+    }
+    void refresh();
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
   }, [token, alertsRevision]);
 
   async function markAlertRead(id: string) {
@@ -365,7 +391,8 @@ export function App() {
         onLogout={logout}
       >{alertsButton}</Sidebar>
       {alertsOpen ? (
-        <AlertList alerts={alerts} plants={plants} loading={alertsLoading} error={alertsError}
+        <AlertList alerts={alerts} plants={plants} loading={alertsLoading}
+          error={alertsError ?? (alertLoadFailed ? "Не удалось загрузить уведомления." : null)}
           pending={readingAlert} onRead={markAlertRead} onRetry={() => refreshAlerts((value) => value + 1)} />
       ) : loading && !history && !showCreatePlant ? (
         <main className="loading-stage"><LeafMark /><span>Загружаем пространство…</span></main>
