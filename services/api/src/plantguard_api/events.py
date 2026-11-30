@@ -34,7 +34,17 @@ class EnvironmentReadingEvent(StrictEvent):
     temperature_c: Optional[float] = Field(default=None, ge=-50, le=70)
 
 
+class EnvironmentLimitsEvent(StrictEvent):
+    event_type: Literal["plant.environment.limits-set"]
+    humidity_min: float
+    humidity_max: float
+    temperature_min: float
+    temperature_max: float
+
+
 class PlantAlertEvent(StrictEvent):
+    humidity_pct: Optional[float] = Field(default=None, ge=0, le=100)
+    temperature_c: Optional[float] = Field(default=None, ge=-50, le=70)
     event_type: Literal["plant.environment.alerted"]
     alert_code: Literal[
         "humidity_too_low",
@@ -83,6 +93,7 @@ class PlantAssessmentResultEvent(StrictEvent):
 
 
 EVENT_MODELS: dict[str, type[StrictEvent]] = {
+    "environment-limits.v1.schema.json": EnvironmentLimitsEvent,
     "environment-reading.v1.schema.json": EnvironmentReadingEvent,
     "plant-alert.v1.schema.json": PlantAlertEvent,
     "plant-assessment-result.v1.schema.json": PlantAssessmentResultEvent,
@@ -90,6 +101,15 @@ EVENT_MODELS: dict[str, type[StrictEvent]] = {
     "plant-identification-result.v1.schema.json": PlantIdentificationResultEvent,
     "plant-observation.v1.schema.json": PlantObservationEvent,
 }
+
+
+def source_reading_id(event_id: str) -> Optional[UUID]:
+    if event_id.endswith(":environment"):
+        try:
+            return UUID(event_id.removesuffix(":environment"))
+        except ValueError:
+            pass
+    return None
 
 
 def unix_milliseconds(value: datetime) -> int:

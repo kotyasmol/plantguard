@@ -1,12 +1,16 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { EnvironmentLimitsForm } from "./EnvironmentLimitsForm";
+import type { PlantAlert } from "./api";
 import { addReading, EnvironmentReading, listReadings } from "./api";
 
 type Metric = "temperature_c" | "humidity_pct";
 
-function ReadingChart({ readings, metric }: { readings: EnvironmentReading[]; metric: Metric }) {
+function ReadingChart({ readings, metric, target }: { readings: EnvironmentReading[]; metric: Metric; target?: string }) {
+  const selected = useRef<SVGGElement>(null);
+  useEffect(() => { selected.current?.scrollIntoView?.({ block: "center", inline: "center" }); }, [target, readings]);
   const points = readings.flatMap((reading) => {
     const value = reading[metric];
-    return value === null ? [] : [{ value, time: Date.parse(reading.occurred_at) }];
+    return value === null ? [] : [{ id: reading.id, value, time: Date.parse(reading.occurred_at) }];
   }).reverse();
   if (!points.length) return <p>Для этого показателя пока нет измерений.</p>;
 
@@ -15,7 +19,8 @@ function ReadingChart({ readings, metric }: { readings: EnvironmentReading[]; me
   const high = Math.max(...values);
   const unit = metric === "temperature_c" ? "°C" : "%";
   const width = Math.max(240, points.length * 80);
-  const coordinates = points.map(({ time, value }, index) => ({
+  const coordinates = points.map(({ id, time, value }, index) => ({
+    id,
     x: points.length === 1 ? width / 2 : 40 + (width - 80) * index / (points.length - 1),
     y: high === low ? 52 : 82 - 60 * (value - low) / (high - low),
     label: `${value.toLocaleString("ru-RU")} ${unit}`,
@@ -26,7 +31,8 @@ function ReadingChart({ readings, metric }: { readings: EnvironmentReading[]; me
     <div className="reading-plot" tabIndex={0} role="region" aria-label="История измерений">
       <svg viewBox={`0 0 ${width} 126`} style={{ minWidth: width }} role="img" aria-label={metric === "temperature_c" ? "График температуры" : "График влажности"}>
         <polyline fill="none" stroke="currentColor" strokeWidth="2" points={coordinates.map(({ x, y }) => `${x},${y}`).join(" ")} />
-        {coordinates.map(({ x, y, label, date }, index) => <g key={index} textAnchor="middle">
+        {coordinates.map(({ id, x, y, label, date }) => <g key={id} ref={id === target ? selected : undefined} textAnchor="middle">
+          {id === target && <circle cx={x} cy={y} r="8" fill="none" stroke="#ffd26e" strokeWidth="3" aria-label="Замер из уведомления" />}
           <title>{date.toLocaleString("ru-RU")} · {label}</title>
           <circle cx={x} cy={y} r="3" fill="currentColor" />
           <text className="reading-value" x={x} y={y - 8}>{label}</text>
@@ -38,11 +44,15 @@ function ReadingChart({ readings, metric }: { readings: EnvironmentReading[]; me
   </figure>;
 }
 
-export function EnvironmentPanel({ token, plantId }: { token: string; plantId: string }) {
+export function EnvironmentPanel({ token, plantId, alert }: { token: string; plantId: string; alert?: PlantAlert | null }) {
+  const target = alert?.plant_id === plantId ? alert.reading : null;
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (target && panel.current) panel.current.open = true; }, [target]);
   const [opened, setOpened] = useState(false);
   const [revision, setRevision] = useState(0);
   const [readings, setReadings] = useState<EnvironmentReading[]>([]);
-  const [metric, setMetric] = useState<Metric>("temperature_c");
+  const [metric, setMetric] = useState<Metric>(alert?.alert_code.startsWith("humidity") ? "humidity_pct" : "temperature_c");
   const [temperature, setTemperature] = useState("");
   const [humidity, setHumidity] = useState("");
   const [loading, setLoading] = useState(true);
@@ -88,7 +98,9 @@ export function EnvironmentPanel({ token, plantId }: { token: string; plantId: s
       setSaving(false);
     }
   }
-  return <details className="reading-panel" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
+  const displayed = target && !readings.some(item => item.id === target.id)
+    ? [...readings, target].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)) : readings;
+  return <details ref={panel} className="reading-panel" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
     <summary>Показания среды</summary>
     {opened && <>
       <form onSubmit={save}>
@@ -100,7 +112,9 @@ export function EnvironmentPanel({ token, plantId }: { token: string; plantId: s
       <label className="field">Показатель на графике<select value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
         <option value="temperature_c">Температура</option><option value="humidity_pct">Влажность</option>
       </select></label>
-      {loading ? <p>Загрузка показаний…</p> : loadFailed ? <p role="alert">Не удалось загрузить историю. <button disabled={saving} onClick={() => setRevision((v) => v + 1)}>Повторить</button></p> : <ReadingChart readings={readings} metric={metric} />}
+      {loading ? <p>Загрузка показаний…</p> : loadFailed ? <p role="alert">Не удалось загрузить историю. <button disabled={saving} onClick={() => setRevision((v) => v + 1)}>Повторить</button></p> : <ReadingChart readings={displayed} metric={metric} target={target?.id} />}
+      <button className="button button-outline" aria-expanded={limitsOpen} onClick={() => setLimitsOpen(!limitsOpen)}>Настроить пороги</button>
+      {limitsOpen && <EnvironmentLimitsForm token={token} plantId={plantId} />}
     </>}
   </details>;
 }

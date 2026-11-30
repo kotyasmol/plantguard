@@ -29,6 +29,11 @@ test("owner assesses a plant twice and sees the change over time", async ({ page
 
   await expect(page.getByText("Динамика", { exact: true })).toBeVisible();
   await expect(page.getByText("2 снимка", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Сравнить снимки" }).click();
+  const comparison = page.getByRole("region", { name: "Сравнение снимков" });
+  await expect(comparison.getByRole("img", { name: "Первый снимок" })).toBeVisible();
+  await comparison.getByRole("slider").fill("75");
+  await expect(comparison.getByRole("img", { name: "Первый снимок" })).toHaveCSS("clip-path", "inset(0px 25% 0px 0px)");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Папоротник" })).toBeVisible();
   await expect(page.getByText("2 снимка", { exact: true })).toBeVisible();

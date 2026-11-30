@@ -15,9 +15,10 @@ type Props = {
   pending: string | null;
   onRead: (id: string) => void;
   onRetry: () => void;
+  onChart: (alert: PlantAlert) => void;
 };
 
-export function AlertList({ alerts, plants, loading, error, pending, onRead, onRetry }: Props) {
+export function AlertList({ alerts, plants, loading, error, pending, onRead, onRetry, onChart }: Props) {
   return (
     <main className="empty-stage alerts-stage">
       <section className="create-plant-panel">
@@ -30,7 +31,11 @@ export function AlertList({ alerts, plants, loading, error, pending, onRead, onR
             <li key={alert.id}>
               <strong>{titles[alert.alert_code]}</strong>
               <span>{plants.find((plant) => plant.id === alert.plant_id)?.nickname ?? "Растение"} · {alert.severity === "critical" ? "Критично" : "Предупреждение"}</span>
+              {alert.reading && <span>{alert.alert_code.startsWith("humidity")
+                ? `${alert.reading.humidity_pct?.toLocaleString("ru-RU")} %`
+                : `${alert.reading.temperature_c?.toLocaleString("ru-RU")} °C`}</span>}
               <time dateTime={alert.occurred_at}>{new Date(alert.occurred_at).toLocaleString("ru-RU")}</time>
+              {alert.reading && <button className="button button-outline" onClick={() => onChart(alert)}>Показать на графике</button>}
               {alert.acknowledged_at ? <span>Прочитано</span> : (
                 <button className="button button-mint" disabled={loading || pending !== null} onClick={() => onRead(alert.id)}>
                   {pending === alert.id ? "Сохраняем…" : "Отметить прочитанным"}

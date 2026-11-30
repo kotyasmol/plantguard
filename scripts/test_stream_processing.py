@@ -117,6 +117,23 @@ def check_alert_api() -> None:
         acknowledged = client.post(f"alerts/{alert['id']}/acknowledge").raise_for_status().json()
         assert acknowledged["acknowledged_at"], acknowledged
         assert client.get("alerts", params={"unread": "true"}).raise_for_status().json() == []
+        assert alert["reading"]["id"] == reading["id"]
+        client.put(f"plants/{plant_id}/environment-limits", json={
+            "humidity_min": 60, "humidity_max": 85, "temperature_min": 10, "temperature_max": 35,
+        }).raise_for_status()
+        second = client.post(
+            f"plants/{plant_id}/environment-readings", json={"humidity_pct": 55},
+        ).raise_for_status().json()
+        deadline = time.monotonic() + TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            unread = client.get("alerts", params={"unread": "true"}).raise_for_status().json()
+            if unread:
+                break
+            time.sleep(1)
+        else:
+            raise AssertionError("no warning for the plant-specific humidity range")
+        assert len(unread) == 1 and unread[0]["reading"]["id"] == second["id"], unread
+        assert unread[0]["severity"] == "warning", unread
         client.delete("users/me").raise_for_status()
         print("[ok] manual reading produced an alert that the owner could acknowledge")
 

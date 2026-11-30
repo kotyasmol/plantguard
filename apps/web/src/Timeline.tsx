@@ -46,11 +46,34 @@ function formatPhotoCount(count: number) {
   return `${count} ${noun}`;
 }
 
+function PhotoComparison({ photos }: { photos: ArchivedPhoto[] }) {
+  const [firstId, setFirstId] = useState(photos[0].photo.id);
+  const [secondId, setSecondId] = useState(photos[photos.length - 1].photo.id);
+  const [position, setPosition] = useState(50);
+  const first = photos.find(item => item.photo.id === firstId) ?? photos[0];
+  const others = photos.filter(item => item.observation.id !== first.observation.id);
+  const second = others.find(item => item.photo.id === secondId) ?? others[others.length - 1];
+  const options = (items: ArchivedPhoto[]) => items.map(({ photo, observation }) =>
+    <option key={photo.id} value={photo.id}>{formatFullDate(observation.observed_at)} · {photo.original_filename}</option>);
+  return <section className="photo-comparison" aria-label="Сравнение снимков">
+    <label className="field">Первый снимок<select value={first.photo.id} onChange={event => setFirstId(event.target.value)}>{options(photos)}</select></label>
+    <label className="field">Второй снимок<select value={second.photo.id} onChange={event => setSecondId(event.target.value)}>{options(others)}</select></label>
+    <div className="comparison-images">
+      <img src={second.photo.read_url} alt="Второй снимок" />
+      <img src={first.photo.read_url} alt="Первый снимок" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }} />
+      <i style={{ left: `${position}%` }} aria-hidden="true" />
+    </div>
+    <label className="field">Граница сравнения<input type="range" min="0" max="100" value={position}
+      onChange={event => setPosition(Number(event.target.value))} /></label>
+  </section>;
+}
+
 export function Timeline({ observations, careEvents }: { observations: Observation[]; careEvents: CareEvent[] }) {
   const photos = useMemo<ArchivedPhoto[]>(() => observations
     .flatMap((observation) => observation.photos.map((photo) => ({ photo, observation })))
     .sort((a, b) => a.observation.observed_at.localeCompare(b.observation.observed_at)), [observations]);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
   const selectedPhoto = selectedPhotoIndex == null ? null : photos[selectedPhotoIndex];
 
   useEffect(() => {
@@ -104,6 +127,10 @@ export function Timeline({ observations, careEvents }: { observations: Observati
             <span>{formatPhotoCount(photos.length)}</span>
           </div>
           <p className="photo-journal-copy">Снимки расположены от первого наблюдения к последнему.</p>
+          {photos.some(item => item.observation.id !== photos[0].observation.id) && <>
+            <button className="button button-outline" aria-expanded={compareOpen} onClick={() => setCompareOpen(!compareOpen)}>Сравнить снимки</button>
+            {compareOpen && <PhotoComparison photos={photos} />}
+          </>}
           <div className="photo-progress-rail" aria-label="Снимки растения по датам">
             {photos.map(({ photo, observation }, index) => (
               <button

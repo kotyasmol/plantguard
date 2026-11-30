@@ -145,6 +145,11 @@ def main() -> None:
     assert_cascade_delete(engine)
     print("[ok] migration upgrade and constraints")
 
+    if "environment_limits" not in {c["name"] for c in inspect(engine).get_columns("plants")}:
+        raise AssertionError("migration 0007 did not add environment limits")
+    command.downgrade(config, "0006_care_intervals")
+    if "environment_limits" in {c["name"] for c in inspect(engine).get_columns("plants")}:
+        raise AssertionError("migration 0007 did not remove environment limits")
     command.downgrade(config, "0005_environment_alerts")
     columns = {column["name"] for column in inspect(engine).get_columns("plants")}
     if {"watering_days", "feeding_days"} & columns:

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertList } from "./AlertList";
+import { Today } from "./Today";
 import { CareReminders } from "./CareReminders";
 import { EnvironmentPanel } from "./EnvironmentPanel";
 
@@ -78,6 +79,8 @@ export function App() {
   const [carePending, setCarePending] = useState(false);
   const [alerts, setAlerts] = useState<PlantAlert[]>([]);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [todayOpen, setTodayOpen] = useState(false);
+  const [chartAlert, setChartAlert] = useState<PlantAlert | null>(null);
   const [alertsLoading, setAlertsLoading] = useState(false);
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const [alertLoadFailed, setAlertLoadFailed] = useState(false);
@@ -253,6 +256,8 @@ export function App() {
   }
 
   function selectPlant(plantId: string) {
+    setTodayOpen(false);
+    setChartAlert(null);
     setAlertsOpen(false);
     setSelectedId(plantId);
     localStorage.setItem(PLANT_KEY, plantId);
@@ -353,6 +358,8 @@ export function App() {
 
   function logout() {
     currentSession.current = null;
+    setTodayOpen(false);
+    setChartAlert(null);
     setAlerts([]);
     setAlertsOpen(false);
     setAlertsError(null);
@@ -372,11 +379,15 @@ export function App() {
   const unread = alerts.filter((item) => !item.acknowledged_at).length;
   const alertsButton = (
     <button className={alertsOpen ? "nav-item active" : "nav-item"} aria-pressed={alertsOpen}
-      onClick={() => { setAlertsOpen(true); refreshAlerts((value) => value + 1); }}>
+      onClick={openAlerts}>
       <WarningIcon /><span>Уведомления{unread > 0 && <b className="alert-count"> {unread}</b>}</span>
     </button>
   );
-  function openCreatePlant() { setAlertsOpen(false); setShowCreatePlant(true); }
+  function openAlerts() { setTodayOpen(false); setAlertsOpen(true); refreshAlerts(v => v + 1); }
+  function openToday() { setTodayOpen(true); setAlertsOpen(false); refreshAlerts(v => v + 1); }
+  function openCreatePlant() { setTodayOpen(false); setAlertsOpen(false); setShowCreatePlant(true); }
+  const todayButton = <button className={todayOpen ? "nav-item active" : "nav-item"} onClick={openToday}
+    aria-pressed={todayOpen}><LeafMark /><span>Сегодня</span></button>;
 
   return (
     <div className="app-shell">
@@ -385,15 +396,17 @@ export function App() {
         selectedId={selectedId}
         onSelect={selectPlant}
         onAddPlant={openCreatePlant}
-        onHome={() => setAlertsOpen(false)}
-        alertsOpen={alertsOpen}
+        onHome={() => { setTodayOpen(false); setAlertsOpen(false); }}
+        alertsOpen={alertsOpen || todayOpen}
         onAddObservation={() => selectedId && setShowObservation(true)}
         onLogout={logout}
-      >{alertsButton}</Sidebar>
-      {alertsOpen ? (
+      >{todayButton}{alertsButton}</Sidebar>
+      {todayOpen ? <Today token={token} plants={plants} alerts={alerts} onPlant={selectPlant} onAlerts={openAlerts}
+        alertsLoading={alertsLoading || loading} alertsFailed={alertLoadFailed} /> : alertsOpen ? (
         <AlertList alerts={alerts} plants={plants} loading={alertsLoading}
           error={alertsError ?? (alertLoadFailed ? "Не удалось загрузить уведомления." : null)}
-          pending={readingAlert} onRead={markAlertRead} onRetry={() => refreshAlerts((value) => value + 1)} />
+          pending={readingAlert} onRead={markAlertRead} onRetry={() => refreshAlerts((value) => value + 1)}
+          onChart={item => { selectPlant(item.plant_id); setChartAlert(item); }} />
       ) : loading && !history && !showCreatePlant ? (
         <main className="loading-stage"><LeafMark /><span>Загружаем пространство…</span></main>
       ) : showCreatePlant || plants.length === 0 ? (
@@ -410,7 +423,7 @@ export function App() {
           onConfirm={confirm}
           onCare={addCare}
         >
-          <EnvironmentPanel key={history.plant.id} token={token} plantId={history.plant.id} />
+          <EnvironmentPanel key={history.plant.id} token={token} plantId={history.plant.id} alert={chartAlert?.plant_id === history.plant.id ? chartAlert : null} />
           <CareReminders key={`care-${history.plant.id}`} token={token} plantId={history.plant.id}
             eventCount={history.care_events.length} pending={carePending} onCare={addCare} />
         </PlantWorkspace>
@@ -425,8 +438,8 @@ export function App() {
           onSubmit={addObservation}
         />
       )}
-      <MobileNav alertsOpen={alertsOpen} onHome={() => setAlertsOpen(false)} onAddPlant={openCreatePlant}
-        onAddObservation={() => selectedId && setShowObservation(true)}>{alertsButton}</MobileNav>
+      <MobileNav alertsOpen={alertsOpen || todayOpen} onHome={() => { setTodayOpen(false); setAlertsOpen(false); }} onAddPlant={openCreatePlant}
+        onAddObservation={() => selectedId && setShowObservation(true)}>{todayButton}{alertsButton}</MobileNav>
     </div>
   );
 }

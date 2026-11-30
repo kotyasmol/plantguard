@@ -92,15 +92,14 @@ services:
     networks: [backend]
 
   ksqldb-init:
-    image: confluentinc/cp-ksqldb-cli:7.8.0
+    image: python:3.12-slim
     profiles: ["tools"]
     depends_on:
       ksqldb:
         condition: service_healthy
     volumes:
       - ../data-integration/ksqldb:/scripts:ro
-    entrypoint: ["/bin/bash", "-c"]
-    command: ["ksql http://ksqldb:8088 --file /scripts/01-init.sql"]
+    command: ["python", "/scripts/initialize.py"]
     networks: [backend]
 
   migrate:

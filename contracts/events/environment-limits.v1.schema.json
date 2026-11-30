@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-kafka-topic": "plant.environment-limits.v1",
+  "x-kafka-key": "plant_id",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "plant_id",
+    "occurred_at",
+    "event_type",
+    "schema_version",
+    "humidity_min",
+    "humidity_max",
+    "temperature_min",
+    "temperature_max"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "plant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurred_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event_type": {
+      "const": "plant.environment.limits-set"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "humidity_min": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "humidity_max": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "temperature_min": {
+      "type": "number",
+      "minimum": -50,
+      "maximum": 70
+    },
+    "temperature_max": {
+      "type": "number",
+      "minimum": -50,
+      "maximum": 70
+    }
+  }
+}

@@ -13,6 +13,27 @@ function openPanel() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("edits plant-specific ranges and rejects a reversed range", async () => {
+  const limits = { humidity_min: 20, humidity_max: 85, temperature_min: 10, temperature_max: 35 };
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.endsWith("/environment-readings")) return response([]);
+    return response(init?.method === "PUT" ? JSON.parse(String(init.body)) : limits);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  openPanel();
+  fireEvent.click(await screen.findByText("Настроить пороги"));
+  const input = await screen.findByLabelText("Минимальная влажность, %");
+  const save = screen.getByText("Сохранить пороги");
+  fireEvent.change(input, { target: { value: "90" } });
+  fireEvent.click(save);
+  expect(await screen.findByText("Минимум должен быть меньше максимума.")).toBeVisible();
+  fireEvent.change(input, { target: { value: "45" } });
+  fireEvent.click(save);
+  expect(await screen.findByText("Пороги сохранены.")).toBeVisible();
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/plants/fern/environment-limits",
+    expect.objectContaining({ method: "PUT", body: JSON.stringify({ ...limits, humidity_min: 45 }) }));
+});
+
 it("loads history, accepts a zero humidity reading and charts only measured values", async () => {
   const old = { id: "r1", plant_id: "fern", occurred_at: "2026-11-27T10:00:00Z", humidity_pct: 25, temperature_c: null };
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST"

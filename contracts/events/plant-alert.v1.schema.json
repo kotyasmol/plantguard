@@ -42,6 +42,8 @@
         "temperature_too_high"
       ]
     },
+    "humidity_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+    "temperature_c": { "type": ["number", "null"], "minimum": -50, "maximum": 70 },
     "severity": {
       "type": "string",
       "enum": ["warning", "critical"]

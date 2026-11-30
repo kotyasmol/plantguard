@@ -4,7 +4,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Annotated, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import (
     APIRouter,
@@ -52,6 +52,7 @@ from .dependencies import (
     get_visual_condition_analyzer,
 )
 from .events import (
+    EnvironmentLimitsEvent,
     EnvironmentReadingEvent,
     build_assessment_event,
     build_care_event,
@@ -71,6 +72,7 @@ from .schemas import (
     CareSchedule,
     DecisionAssessmentResult,
     DecisionEvidenceResult,
+    EnvironmentLimits,
     EnvironmentReadingCreate,
     EnvironmentReadingResult,
     FindingChangeResult,
@@ -260,6 +262,39 @@ def list_environment_readings(
         .limit(limit)
     )
     return [EnvironmentReadingResult.model_validate(reading) for reading in readings]
+
+
+DEFAULT_LIMITS = EnvironmentLimits(
+    humidity_min=20, humidity_max=85, temperature_min=10, temperature_max=35,
+)
+
+
+@router.get("/{plant_id}/environment-limits")
+def get_environment_limits(
+    plant_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> EnvironmentLimits:
+    plant = require_plant(session, plant_id, current_user.id)
+    return EnvironmentLimits.model_validate(plant.environment_limits or DEFAULT_LIMITS.model_dump())
+
+
+@router.put("/{plant_id}/environment-limits")
+def set_environment_limits(
+    plant_id: UUID,
+    payload: EnvironmentLimits,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> EnvironmentLimits:
+    plant = require_plant(session, plant_id, current_user.id)
+    plant.environment_limits = payload.model_dump()
+    enqueue_event(session, topic="plant.environment-limits.v1", event=EnvironmentLimitsEvent(
+        event_id=str(uuid4()), plant_id=plant_id, event_type="plant.environment.limits-set",
+        schema_version=1, occurred_at=unix_milliseconds(datetime.now(timezone.utc)),
+        **payload.model_dump(),
+    ))
+    session.commit()
+    return payload
 
 
 def care_schedule(plant: Plant, session: Session) -> CareSchedule:

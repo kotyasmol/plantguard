@@ -21,6 +21,7 @@
 | 2026-11-29 | На локальном Docker-стенде в Chromium проверен полный путь уведомления. После ввода влажности 8% счётчик обновился через 30,0 с (один прогон). После отметки и перезагрузки страницы уведомление осталось прочитанным. | `docs: record the alert workflow rehearsal` | `docs/contributions/batin.md` |
 | 2026-11-29 | У каждой точки графика показаны значение с единицей измерения, дата и время. Длинную историю можно прокручивать по горизонтали. | `feat: label environment chart readings` | `EnvironmentPanel.tsx`, `EnvironmentPanel.test.tsx`, `styles.css` |
 | 2026-11-29 | Исправлен контраст кнопки «Отметить прочитанным» в уведомлениях. | `fix: improve alert acknowledgement button contrast` | `AlertList.tsx`, `App.test.tsx` |
+| 2026-11-29 | Добавлены переход из уведомления к замеру, индивидуальные диапазоны, сводка «Сегодня» и сравнение снимков из двух наблюдений. | `feat: add plant alert drill-down, daily overview and photo comparison` | `alerts.py`, `plant_history.py`, `0007_environment_limits.py`, `01-init.sql`, `Today.tsx`, `EnvironmentPanel.tsx`, `Timeline.tsx` и тесты |
 
 ## В планах
 

@@ -171,6 +171,48 @@ def test_manual_reading_rejects_invalid_values_and_other_owners(history_client, 
         assert session.scalar(select(OutboxEvent)) is None
 
 
+def test_environment_limits_are_validated_scoped_and_published(history_client, reading_endpoint):
+    client, headers, readings_url = reading_endpoint
+    url = readings_url.rsplit("/", 1)[0] + "/environment-limits"
+    defaults = client.get(url, headers=headers).json()
+    assert defaults == {
+        "humidity_min": 20, "humidity_max": 85, "temperature_min": 10, "temperature_max": 35,
+    }
+    changed = {**defaults, "humidity_min": 60}
+    other = register(client, "limits@example.com")
+    assert client.get(url, headers=other).status_code == 404
+    assert client.put(url, headers=other, json=changed).status_code == 404
+    for invalid in ({"humidity_min": 85}, {"temperature_min": 40}, {"humidity_max": 120}):
+        assert client.put(url, headers=headers, json={**defaults, **invalid}).status_code == 422
+    assert client.put(url, headers=headers, json=changed).json() == changed
+    assert client.get(url, headers=headers).json() == changed
+    with history_client() as session:
+        event = session.scalars(select(OutboxEvent)).one()
+        assert event.topic == "plant.environment-limits.v1"
+        assert event.payload["humidity_min"] == 60
+
+
+def test_alert_source_is_loaded_only_for_the_same_plant(history_client, reading_endpoint):
+    client, headers, url = reading_endpoint
+    assert client.post(url, headers=headers, json={"humidity_pct": 8}).status_code == 201
+    reading = client.get(url, headers=headers).json()[0]
+    other = client.post("/api/v1/plants", headers=headers, json={"nickname": "Other"}).json()
+    for plant_id in (other["id"], reading["plant_id"]):
+        with history_client() as session:
+            alert = PlantAlert(plant_id=UUID(plant_id), event_id=reading["id"] + ":environment",
+                               severity="critical", alert_code="humidity_too_low",
+                               occurred_at=datetime.now(timezone.utc))
+            session.add(alert)
+            session.commit()
+            alert_url = f"/api/v1/alerts/{alert.id}/acknowledge"
+        expected = reading if plant_id == reading["plant_id"] else None
+        assert client.get("/api/v1/alerts", headers=headers).json()[0]["reading"] == expected
+        assert client.post(alert_url, headers=headers).json()["reading"] == expected
+        with history_client() as session:
+            session.delete(session.scalars(select(PlantAlert)).one())
+            session.commit()
+
+
 def test_reading_history_filters_by_plant_and_limits_newest_first(reading_endpoint):
     client, headers, url = reading_endpoint
     assert client.get(url, headers=headers).json() == []

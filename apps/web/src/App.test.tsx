@@ -60,6 +60,13 @@ describe("photo archive", () => {
     expect(archiveButtons[0]).toHaveAccessibleName(/1 января/);
     expect(archiveButtons[1]).toHaveAccessibleName(/1 февраля/);
 
+    fireEvent.click(screen.getByRole("button", { name: "Сравнить снимки" }));
+    const comparison = within(screen.getByRole("region", { name: "Сравнение снимков" }));
+    expect(comparison.getByAltText("Первый снимок")).toHaveAttribute("src", "/old.jpg");
+    fireEvent.change(comparison.getByRole("slider"), { target: { value: "25" } });
+    expect(comparison.getByAltText("Первый снимок")).toHaveStyle({ clipPath: "inset(0 75% 0 0)" });
+    fireEvent.change(comparison.getByLabelText("Первый снимок"), { target: { value: "photo-new" } });
+    expect(comparison.getByAltText("Второй снимок")).toHaveAttribute("src", "/old.jpg");
     fireEvent.click(archiveButtons[0]);
     const viewer = screen.getByRole("dialog");
     expect(within(viewer).getByText("Листья были поникшими")).toBeVisible();
@@ -210,6 +217,30 @@ describe("PlantGuard workflow", () => {
     expect(mobile.getByRole("button", { name: "Уведомления" })).toBeVisible();
     fireEvent.click(mobile.getByRole("button", { name: "Главная" }));
     expect(await screen.findByRole("heading", { name: plant.nickname })).toBeVisible();
+  });
+
+  it("connects today's care and an unread warning to its historical chart point", async () => {
+    localStorage.setItem("plantguard_access_token", "session");
+    const reading = { id: "old", plant_id: plant.id, humidity_pct: 8, temperature_c: null, occurred_at: "2024-01-01T12:00:00Z" };
+    const alert = { id: "a", plant_id: plant.id, alert_code: "humidity_too_low", severity: "critical", occurred_at: reading.occurred_at, reading };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.endsWith("/alerts")) return json([alert]);
+      if (path.endsWith("/plants")) return json([plant]);
+      if (path.endsWith("/history")) return json(emptyHistory);
+      if (path.endsWith("/care-schedule")) return json({ ...emptySchedule, watering_due_at: reading.occurred_at });
+      if (path.endsWith("/environment-readings")) return json([]);
+      throw new Error(path);
+    }));
+    render(<App />);
+    const nav = within(screen.getByRole("navigation", { name: "Мобильная навигация" }));
+    fireEvent.click(nav.getByText("Сегодня"));
+    expect(await screen.findByText("Полить")).toBeVisible();
+    fireEvent.click(screen.getByText("Непрочитанные: 1"));
+    expect(await screen.findByText("8 %")).toBeVisible();
+    fireEvent.click(screen.getByText("Показать на графике"));
+    expect(await screen.findByLabelText("Замер из уведомления")).toBeVisible();
+    expect(screen.getByLabelText("Показатель на графике")).toHaveValue("humidity_pct");
   });
 
   it("registers a profile and offers to create the first plant", async () => {

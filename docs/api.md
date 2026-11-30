@@ -53,7 +53,9 @@ Authorization: Bearer <access_token>
 | --- | --- |
 | `POST /api/v1/plants/{plant_id}/environment-readings` | Принимает JSON, например `{"temperature_c": 22.5, "humidity_pct": 8}`. Достаточно одного показателя. Температура от −50 до 70 °C, влажность от 0 до 100%, точность до двух знаков после запятой. Ответ `201` содержит ID показания и растения, серверное время `occurred_at` и оба показателя. Пропущенное значение возвращается как `null`. |
 | `GET /api/v1/plants/{plant_id}/environment-readings` | Последние показания по убыванию времени. Параметр `limit` принимает от 1 до 100, по умолчанию 30. |
-| `GET /api/v1/alerts` | Уведомления по растениям владельца, начиная с новых. Для непрочитанных передайте `?unread=true`. Каждый элемент содержит `id`, `plant_id`, `alert_code`, `severity`, `occurred_at` и `acknowledged_at`. До прочтения `acknowledged_at` равен `null`. |
+| `GET /api/v1/plants/{plant_id}/environment-limits` | Допустимый диапазон для растения. По умолчанию влажность 20–85%, температура 10–35 °C. |
+| `PUT /api/v1/plants/{plant_id}/environment-limits` | Принимает все четыре границы, например `{"humidity_min":45,"humidity_max":80,"temperature_min":12,"temperature_max":30}`. Минимум строго меньше максимума. Ответ содержит сохранённые границы. |
+| `GET /api/v1/alerts` | Уведомления по растениям владельца, начиная с новых. Для непрочитанных передайте `?unread=true`. Каждый элемент содержит `id`, `plant_id`, `alert_code`, `severity`, `occurred_at`, `acknowledged_at` и исходное показание `reading`. Для старых событий без сохранённого замера `reading` равно `null`. |
 | `POST /api/v1/alerts/{alert_id}/acknowledge` | Возвращает обновлённое уведомление и статус `200`. Повторный запрос сохраняет время первой отметки. |
 
 Уведомления появляются асинхронно после обработки показания в ksqlDB. Запрос к чужому растению или уведомлению возвращает `404`.

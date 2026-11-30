@@ -1,0 +1,11 @@
+{
+  "event_id": "81cbcbfd-e465-4d63-8508-e4f5bae16f31",
+  "plant_id": "7dc9ed77-f06a-4f9b-af63-6056420c74d9",
+  "occurred_at": 1700000000000,
+  "event_type": "plant.environment.limits-set",
+  "schema_version": 1,
+  "humidity_min": 35,
+  "humidity_max": 80,
+  "temperature_min": 10,
+  "temperature_max": 32
+}

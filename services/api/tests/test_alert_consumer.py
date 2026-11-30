@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from plantguard_api import alert_consumer
 from plantguard_api.database import Base, Plant, User
-from plantguard_api.database.models import PlantAlert
+from plantguard_api.database.models import EnvironmentReading, PlantAlert
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
@@ -30,7 +30,9 @@ def test_redelivery_preserves_read_status_and_deleted_plants_are_skipped():
         "OCCURRED_AT": 1770000000123,
         "ALERT_CODE": "humidity_too_low",
         "SEVERITY": "critical",
+        "HUMIDITY_PCT": 8,
     }
+    reading_id = payload["EVENT_ID"].removesuffix(":environment")
     value = json.dumps(payload).encode()
     alert_consumer.store_alert(engine, value)
     with Session(engine) as session:
@@ -47,6 +49,9 @@ def test_redelivery_preserves_read_status_and_deleted_plants_are_skipped():
     alert_consumer.store_alert(engine, json.dumps(payload).encode())
     with Session(engine) as session:
         assert session.scalars(select(PlantAlert)).one().acknowledged_at is not None
+        reading = session.scalars(select(EnvironmentReading)).one()
+        assert reading.humidity_pct == 8
+        assert str(reading.id) == reading_id
     engine.dispose()
 
 

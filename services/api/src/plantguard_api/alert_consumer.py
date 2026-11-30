@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import Plant, get_engine
-from .database.models import PlantAlert
-from .events import PlantAlertEvent
+from .database.models import EnvironmentReading, PlantAlert
+from .events import PlantAlertEvent, source_reading_id
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,13 @@ def store_alert(engine: Engine, value: bytes) -> None:
         )
         if session.scalar(plant) is None:
             return
+        if alert.humidity_pct is not None or alert.temperature_c is not None:
+            reading_id = source_reading_id(alert.event_id)
+            if reading_id is not None:
+                session.execute(insert(EnvironmentReading).values(
+                    id=reading_id, plant_id=alert.plant_id, occurred_at=occurred_at,
+                    humidity_pct=alert.humidity_pct, temperature_c=alert.temperature_c,
+                ).on_conflict_do_nothing(index_elements=[EnvironmentReading.id]))
         statement = insert(PlantAlert).values(
             plant_id=alert.plant_id,
             event_id=alert.event_id,

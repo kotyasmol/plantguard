@@ -66,6 +66,21 @@ class PlantCreate(BaseModel):
     species_status: SpeciesStatus = SpeciesStatus.UNCONFIRMED
 
 
+class EnvironmentLimits(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    humidity_min: float = Field(ge=0, le=100)
+    humidity_max: float = Field(ge=0, le=100)
+    temperature_min: float = Field(ge=-50, le=70)
+    temperature_max: float = Field(ge=-50, le=70)
+
+    @model_validator(mode="after")
+    def check_order(self) -> EnvironmentLimits:
+        if self.humidity_min >= self.humidity_max or self.temperature_min >= self.temperature_max:
+            raise ValueError("Минимум должен быть меньше максимума")
+        return self
+
+
 class PlantResult(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -131,6 +146,7 @@ class PlantAlertResult(BaseModel):
     severity: str
     occurred_at: datetime
     acknowledged_at: Optional[datetime]
+    reading: Optional[EnvironmentReadingResult] = None
 
 
 class CareIntervals(BaseModel):

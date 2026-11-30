@@ -87,6 +87,7 @@ class Plant(CreatedAtMixin, Base):
     owner_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
+    environment_limits: Mapped[Optional[dict]] = mapped_column(JSON)
     nickname: Mapped[str] = mapped_column(String(100), nullable=False)
     watering_days: Mapped[Optional[int]] = mapped_column(Integer)
     feeding_days: Mapped[Optional[int]] = mapped_column(Integer)

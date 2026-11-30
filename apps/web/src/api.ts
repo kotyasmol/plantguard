@@ -187,7 +187,20 @@ export function listPlants(token: string): Promise<Plant[]> {
   return request("/api/v1/plants", {}, token);
 }
 
+export type EnvironmentLimits = Record<"humidity_min" | "humidity_max" | "temperature_min" | "temperature_max", number>;
+
+export function loadLimits(token: string, plantId: string) {
+  return request<EnvironmentLimits>(`/api/v1/plants/${plantId}/environment-limits`, {}, token);
+}
+
+export function saveLimits(token: string, plantId: string, values: EnvironmentLimits) {
+  return request<EnvironmentLimits>(`/api/v1/plants/${plantId}/environment-limits`, {
+    method: "PUT", body: JSON.stringify(values),
+  }, token);
+}
+
 export type PlantAlert = {
+  reading?: EnvironmentReading | null;
   id: string;
   plant_id: string;
   alert_code: "humidity_too_low" | "humidity_too_high" | "temperature_too_low" | "temperature_too_high";

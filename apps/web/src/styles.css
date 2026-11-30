@@ -98,7 +98,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .reading-chart svg { display: block; width: 100%; height: 126px; }
 .reading-value { fill: currentColor; font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .reading-date { fill: var(--ivory); font-size: 11px; }
-.mobile-nav:has(.nav-item) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.photo-comparison { display: grid; gap: .8rem; margin: 1rem 0; }
+.comparison-images { position: relative; aspect-ratio: 4/3; background: var(--forest-950); overflow: hidden; }
+.comparison-images img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--forest-950); }
+.comparison-images i { position: absolute; inset-block: 0; border-left: 2px solid white; }
+.mobile-nav:has(.nav-item) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .mobile-nav .nav-item { min-width: 0; padding: 0; }
 
 .loading-stage, .empty-stage { display: grid; min-height: 100vh; margin-left: 238px; place-items: center; padding: 40px; background: radial-gradient(circle at 50% 0, #2e4034, var(--forest-950) 55%); }

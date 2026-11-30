@@ -140,7 +140,34 @@ LEFT JOIN latest_environment environment
     ON observations.plant_id = environment.plant_id
 EMIT CHANGES;
 
-CREATE STREAM IF NOT EXISTS environment_alerts
+CREATE TABLE IF NOT EXISTS plant_environment_limits (
+    plant_id VARCHAR PRIMARY KEY,
+    humidity_min DOUBLE,
+    humidity_max DOUBLE,
+    temperature_min DOUBLE,
+    temperature_max DOUBLE
+) WITH (
+    KAFKA_TOPIC = 'plant.environment-limits.v1', PARTITIONS = 3,
+    KEY_FORMAT = 'KAFKA', VALUE_FORMAT = 'JSON'
+);
+
+CREATE STREAM IF NOT EXISTS environment_with_limits
+    WITH (KAFKA_TOPIC = 'plant.environment.with-limits.v1', VALUE_FORMAT = 'JSON') AS
+SELECT
+    r.plant_id AS plant_id,
+    r.event_id AS event_id,
+    r.occurred_at AS occurred_at,
+    r.humidity_pct AS humidity_pct,
+    r.temperature_c AS temperature_c,
+    COALESCE(l.humidity_min, CAST(20 AS DOUBLE)) AS humidity_min,
+    COALESCE(l.humidity_max, CAST(85 AS DOUBLE)) AS humidity_max,
+    COALESCE(l.temperature_min, CAST(10 AS DOUBLE)) AS temperature_min,
+    COALESCE(l.temperature_max, CAST(35 AS DOUBLE)) AS temperature_max
+FROM environment_readings_by_plant r
+LEFT JOIN plant_environment_limits l ON r.plant_id = l.plant_id
+EMIT CHANGES;
+
+CREATE STREAM IF NOT EXISTS environment_range_alerts
     WITH (KAFKA_TOPIC = 'plant.alerts.v1', VALUE_FORMAT = 'JSON') AS
 SELECT
     plant_id AS plant_id_key,
@@ -149,20 +176,24 @@ SELECT
     'plant.environment.alerted' AS event_type,
     1 AS schema_version,
     occurred_at,
+    humidity_pct,
+    temperature_c,
     CASE
-        WHEN humidity_pct < 20 THEN 'humidity_too_low'
-        WHEN humidity_pct > 85 THEN 'humidity_too_high'
-        WHEN temperature_c < 10 THEN 'temperature_too_low'
+        WHEN humidity_pct < humidity_min THEN 'humidity_too_low'
+        WHEN humidity_pct > humidity_max THEN 'humidity_too_high'
+        WHEN temperature_c < temperature_min THEN 'temperature_too_low'
         ELSE 'temperature_too_high'
     END AS alert_code,
     CASE
-        WHEN humidity_pct < 10 OR humidity_pct > 95
-            OR temperature_c < 5 OR temperature_c > 40 THEN 'critical'
+        WHEN humidity_pct < humidity_min THEN CASE WHEN humidity_pct < 10 THEN 'critical' ELSE 'warning' END
+        WHEN humidity_pct > humidity_max THEN CASE WHEN humidity_pct > 95 THEN 'critical' ELSE 'warning' END
+        WHEN temperature_c < temperature_min THEN CASE WHEN temperature_c < 5 THEN 'critical' ELSE 'warning' END
+        WHEN temperature_c > 40 THEN 'critical'
         ELSE 'warning'
     END AS severity
-FROM environment_readings_by_plant
-WHERE humidity_pct < 20
-    OR humidity_pct > 85
-    OR temperature_c < 10
-    OR temperature_c > 35
+FROM environment_with_limits
+WHERE humidity_pct < humidity_min
+    OR humidity_pct > humidity_max
+    OR temperature_c < temperature_min
+    OR temperature_c > temperature_max
 EMIT CHANGES;
