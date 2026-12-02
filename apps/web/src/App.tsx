@@ -423,7 +423,8 @@ export function App() {
           onConfirm={confirm}
           onCare={addCare}
         >
-          <EnvironmentPanel key={history.plant.id} token={token} plantId={history.plant.id} alert={chartAlert?.plant_id === history.plant.id ? chartAlert : null} />
+          <EnvironmentPanel key={history.plant.id} token={token} plantId={history.plant.id} careEvents={history.care_events}
+            alert={chartAlert?.plant_id === history.plant.id ? chartAlert : null} />
           <CareReminders key={`care-${history.plant.id}`} token={token} plantId={history.plant.id}
             eventCount={history.care_events.length} pending={carePending} onCare={addCare} />
         </PlantWorkspace>

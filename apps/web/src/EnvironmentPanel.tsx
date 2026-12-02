@@ -1,51 +1,15 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { EnvironmentLimitsForm } from "./EnvironmentLimitsForm";
 import { PeriodFilter, ReadingTable } from "./ReadingHistory";
-import type { PlantAlert } from "./api";
+import type { CareEvent, PlantAlert } from "./api";
+import { ReadingChart } from "./ReadingChart";
 import { addReading, EnvironmentReading, listReadings } from "./api";
 
 type Metric = "temperature_c" | "humidity_pct";
 
-function ReadingChart({ readings, metric, target }: { readings: EnvironmentReading[]; metric: Metric; target?: string }) {
-  const selected = useRef<SVGGElement>(null);
-  useEffect(() => { selected.current?.scrollIntoView?.({ block: "center", inline: "center" }); }, [target, readings]);
-  const points = readings.flatMap((reading) => {
-    const value = reading[metric];
-    return value === null ? [] : [{ id: reading.id, value, time: Date.parse(reading.occurred_at) }];
-  }).reverse();
-  if (!points.length) return <p>Для этого показателя пока нет измерений.</p>;
-
-  const values = points.map((point) => point.value);
-  const low = values.reduce((a, b) => Math.min(a, b));
-  const high = values.reduce((a, b) => Math.max(a, b));
-  const unit = metric === "temperature_c" ? "°C" : "%";
-  const width = Math.max(240, points.length * 80);
-  const coordinates = points.map(({ id, time, value }, index) => ({
-    id,
-    x: points.length === 1 ? width / 2 : 40 + (width - 80) * index / (points.length - 1),
-    y: high === low ? 52 : 82 - 60 * (value - low) / (high - low),
-    label: `${value.toLocaleString("ru-RU")} ${unit}`,
-    date: new Date(time),
-  }));
-  return <figure className="reading-chart">
-    <figcaption>Диапазон {low}–{high} {unit} · Последнее значение {values[values.length - 1]} {unit}</figcaption>
-    <div className="reading-plot" tabIndex={0} role="region" aria-label="История измерений">
-      <svg viewBox={`0 0 ${width} 126`} style={{ minWidth: width }} role="img" aria-label={metric === "temperature_c" ? "График температуры" : "График влажности"}>
-        <polyline fill="none" stroke="currentColor" strokeWidth="2" points={coordinates.map(({ x, y }) => `${x},${y}`).join(" ")} />
-        {coordinates.map(({ id, x, y, label, date }) => <g key={id} ref={id === target ? selected : undefined} textAnchor="middle">
-          {id === target && <circle cx={x} cy={y} r="8" fill="none" stroke="#ffd26e" strokeWidth="3" aria-label="Замер из уведомления" />}
-          <title>{date.toLocaleString("ru-RU")} · {label}</title>
-          <circle cx={x} cy={y} r="3" fill="currentColor" />
-          <text className="reading-value" x={x} y={y - 8}>{label}</text>
-          <text className="reading-date" x={x} y="105">{date.toLocaleDateString("ru-RU")}</text>
-          <text className="reading-date" x={x} y="120">{date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</text>
-        </g>)}
-      </svg>
-    </div>
-  </figure>;
-}
-
-export function EnvironmentPanel({ token, plantId, alert }: { token: string; plantId: string; alert?: PlantAlert | null }) {
+export function EnvironmentPanel({ token, plantId, alert, careEvents = [] }: {
+  token: string; plantId: string; alert?: PlantAlert | null; careEvents?: CareEvent[];
+}) {
   const target = alert?.plant_id === plantId ? alert.reading : null;
   const [limitsOpen, setLimitsOpen] = useState(false);
   const panel = useRef<HTMLDetailsElement>(null);
@@ -118,7 +82,7 @@ export function EnvironmentPanel({ token, plantId, alert }: { token: string; pla
       <label className="field">Показатель на графике<select value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
         <option value="temperature_c">Температура</option><option value="humidity_pct">Влажность</option>
       </select></label>
-      {loading ? <p>Загрузка показаний…</p> : loadFailed ? <p role="alert">Не удалось загрузить историю. <button disabled={saving} onClick={() => setRevision((v) => v + 1)}>Повторить</button></p> : <ReadingChart readings={displayed} metric={metric} target={target?.id} />}
+      {loading ? <p>Загрузка показаний…</p> : loadFailed ? <p role="alert">Не удалось загрузить историю. <button disabled={saving} onClick={() => setRevision((v) => v + 1)}>Повторить</button></p> : <ReadingChart readings={displayed} metric={metric} target={target?.id} careEvents={careEvents} period={period} />}
       {!loading && !loadFailed && <ReadingTable readings={displayed} plantId={plantId} />}
       <button className="button button-outline" aria-expanded={limitsOpen} onClick={() => setLimitsOpen(!limitsOpen)}>Настроить пороги</button>
       {limitsOpen && <EnvironmentLimitsForm token={token} plantId={plantId} />}

@@ -18,11 +18,21 @@ test("exports the exact readings shown for a local calendar period", async ({ pa
     });
     expect(saved.status()).toBe(201);
     const timestamp = new Date((await saved.json()).occurred_at).toISOString();
+    const care = await request.post(`/api/v1/plants/${id}/care-events`, {
+      headers, data: { action_type: "watered", performed_at: timestamp, notes: "Полив после замера" },
+    });
+    expect(care.status()).toBe(201);
     await page.addInitScript(value => localStorage.setItem("plantguard_access_token", value), token);
     await page.goto("/");
     await page.getByText("Показания среды", { exact: true }).click();
     await page.getByRole("combobox", { name: "Период", exact: true }).selectOption("7");
     await expect(page.getByRole("cell", { name: "-0,75" })).toBeVisible();
+    const marker = page.getByRole("button", { name: /^Полив ·/ });
+    await marker.focus();
+    await marker.press("Enter");
+    await expect(page.getByRole("status")).toContainText("Полив после замера");
+    await marker.click();
+    await expect(marker).toHaveAttribute("aria-expanded", "false");
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Скачать CSV" }).click();
     const path = testInfo.outputPath("readings.csv");
@@ -34,6 +44,7 @@ test("exports the exact readings shown for a local calendar period", async ({ pa
     await page.getByRole("button", { name: "Применить даты" }).click();
     await expect(page.getByText("За выбранный период замеров нет.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Скачать CSV" })).toHaveCount(0);
+    await expect(marker).toHaveCount(0);
   } finally {
     await request.delete("/api/v1/users/me", { headers });
   }

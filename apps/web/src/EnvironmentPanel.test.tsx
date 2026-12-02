@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { EnvironmentPanel } from "./EnvironmentPanel";
+import { ReadingChart } from "./ReadingChart";
 
 function response(payload: unknown, ok = true) {
   return { ok, status: ok ? 200 : 500, json: async () => payload } as Response;
@@ -12,6 +13,29 @@ function openPanel() {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("places readings and care on one time scale, keeping coincident events selectable", () => {
+  const hour = (n: number) => new Date(Date.UTC(2026, 11, 2, n)).toISOString();
+  const readings = [8, 2, 0].map(n => ({
+    id: String(n), plant_id: "fern", occurred_at: hour(n), temperature_c: n, humidity_pct: null,
+  }));
+  const careEvents = ["watered", "fertilized", "moved", "watered"].map((action, i) => ({
+    id: String(i), plant_id: "fern", action_type: action, performed_at: hour(i === 3 ? 10 : 2),
+    created_at: hour(9), notes: i === 1 ? "Подкормка папоротника" : null,
+  }));
+  render(<ReadingChart readings={readings} metric="temperature_c" careEvents={careEvents}
+    period={{ start: hour(0), end: hour(10) }} />);
+  const xs = Array.from(screen.getByRole("img").querySelectorAll("circle"), el => Number(el.getAttribute("cx")));
+  expect((xs[2] - xs[1]) / (xs[1] - xs[0])).toBeCloseTo(3);
+  const [water, feed] = screen.getAllByRole("button");
+  expect(Number.parseFloat(water.style.left)).toBeCloseTo(xs[1]);
+  expect(water.style.left).toBe(feed.style.left);
+  expect(water.style.top).not.toBe(feed.style.top);
+  fireEvent.click(feed);
+  expect(screen.getByRole("status")).toHaveTextContent("Подкормка папоротника");
+  fireEvent.click(water);
+  expect(screen.getByRole("status")).toHaveTextContent("Без комментария");
+});
 
 it("filters by inclusive local calendar dates and exports the displayed rows", async () => {
   const reading = { id: "one", occurred_at: "2026-12-01T10:00:00Z", temperature_c: -0.75, humidity_pct: null };
