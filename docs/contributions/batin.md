@@ -22,6 +22,7 @@
 | 2026-11-29 | У каждой точки графика показаны значение с единицей измерения, дата и время. Длинную историю можно прокручивать по горизонтали. | `feat: label environment chart readings` | `EnvironmentPanel.tsx`, `EnvironmentPanel.test.tsx`, `styles.css` |
 | 2026-11-29 | Исправлен контраст кнопки «Отметить прочитанным» в уведомлениях. | `fix: improve alert acknowledgement button contrast` | `AlertList.tsx`, `App.test.tsx` |
 | 2026-11-29 | Добавлены переход из уведомления к замеру, индивидуальные диапазоны, сводка «Сегодня» и сравнение снимков из двух наблюдений. | `feat: add plant alert drill-down, daily overview and photo comparison` | `alerts.py`, `plant_history.py`, `0007_environment_limits.py`, `01-init.sql`, `Today.tsx`, `EnvironmentPanel.tsx`, `Timeline.tsx` и тесты |
+| 2026-12-02 | Добавлены выбор периода истории, таблица замеров и выгрузка выбранных данных в CSV. | `feat: filter and export plant reading history` | `plant_history.py`, `api.ts`, `EnvironmentPanel.tsx`, `ReadingHistory.tsx`, тесты API и интерфейса |
 
 ## В планах
 

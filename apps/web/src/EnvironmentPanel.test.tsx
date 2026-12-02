@@ -13,6 +13,39 @@ function openPanel() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("filters by inclusive local calendar dates and exports the displayed rows", async () => {
+  const reading = { id: "one", occurred_at: "2026-12-01T10:00:00Z", temperature_c: -0.75, humidity_pct: null };
+  const fetchMock = vi.fn(async (path: string) => response(path.includes("?") ? [reading] : []));
+  vi.stubGlobal("fetch", fetchMock);
+  openPanel();
+  await screen.findByText("За выбранный период замеров нет.");
+  fireEvent.change(screen.getByLabelText("Период"), { target: { value: "7" } });
+  await screen.findByText("Замеры за период · 1");
+  fireEvent.change(screen.getByLabelText("Период"), { target: { value: "custom" } });
+  fireEvent.change(screen.getByLabelText("С даты"), { target: { value: "2026-12-01" } });
+  fireEvent.change(screen.getByLabelText("По дату"), { target: { value: "2026-12-01" } });
+  fireEvent.click(screen.getByText("Применить даты"));
+  const query = new URLSearchParams(fetchMock.mock.lastCall![0].split("?")[1]);
+  expect(query.get("start")).toBe(new Date(2026, 11, 1).toISOString());
+  expect(query.get("end")).toBe(new Date(2026, 11, 2).toISOString());
+  expect(await screen.findByRole("cell", { name: "-0,75" })).toBeVisible();
+  expect(screen.getByRole("cell", { name: "—" })).toBeVisible();
+  const create = vi.fn((_blob: Blob) => "blob:test");
+  vi.stubGlobal("URL", { createObjectURL: create, revokeObjectURL: vi.fn() });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    fireEvent.click(screen.getByText("Скачать CSV"));
+    const [blob] = create.mock.calls[0];
+    const csv = await new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsText(blob);
+    });
+    expect(csv).toBe("Время (UTC);Температура (°C);Влажность (%)\r\n2026-12-01T10:00:00.000Z;-0,75;");
+    expect(click).toHaveBeenCalledOnce();
+  } finally { click.mockRestore(); }
+});
+
 it("edits plant-specific ranges and rejects a reversed range", async () => {
   const limits = { humidity_min: 20, humidity_max: 85, temperature_min: 10, temperature_max: 35 };
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {

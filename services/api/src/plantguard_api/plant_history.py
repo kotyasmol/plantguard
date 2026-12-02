@@ -251,14 +251,26 @@ def list_environment_readings(
     plant_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
-    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    limit: Annotated[Optional[int], Query(ge=1, le=100)] = None,
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
 ) -> list[EnvironmentReadingResult]:
-    """Return the most recent readings, newest first."""
+    """Return recent readings or all readings in the half-open interval [start, end)."""
     require_plant(session, plant_id, current_user.id)
+    query = select(EnvironmentReading).where(EnvironmentReading.plant_id == plant_id)
+    if start is not None or end is not None:
+        if start is None or end is None or start.tzinfo is None or end.tzinfo is None:
+            raise HTTPException(422, "Передайте обе границы периода с часовым поясом")
+        if start >= end:
+            raise HTTPException(422, "Начало периода должно предшествовать концу")
+        query = query.where(
+            EnvironmentReading.occurred_at >= start.astimezone(timezone.utc),
+            EnvironmentReading.occurred_at < end.astimezone(timezone.utc),
+        )
+    else:
+        limit = limit or 30
     readings = session.scalars(
-        select(EnvironmentReading)
-        .where(EnvironmentReading.plant_id == plant_id)
-        .order_by(EnvironmentReading.occurred_at.desc(), EnvironmentReading.id.desc())
+        query.order_by(EnvironmentReading.occurred_at.desc(), EnvironmentReading.id.desc())
         .limit(limit)
     )
     return [EnvironmentReadingResult.model_validate(reading) for reading in readings]

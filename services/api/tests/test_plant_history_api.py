@@ -233,6 +233,31 @@ def test_reading_history_filters_by_plant_and_limits_newest_first(reading_endpoi
     assert [item["humidity_pct"] for item in recent.json()] == [68, 55]
 
 
+def test_history_period_includes_start_excludes_end_and_keeps_all_rows(
+    history_client, reading_endpoint,
+):
+    client, headers, url = reading_endpoint
+    plant_id = UUID(url.split("/")[-2])
+    with history_client() as session:
+        for day, count in [(1, 1), (2, 105), (3, 1)]:
+            for _ in range(count):
+                session.add(EnvironmentReading(
+                    plant_id=plant_id, humidity_pct=day,
+                    occurred_at=datetime(2026, 12, day, tzinfo=timezone.utc),
+                ))
+        session.commit()
+    period = {"start": "2026-12-02T05:00:00+05:00", "end": "2026-12-03T05:00:00+05:00"}
+    rows = client.get(url, headers=headers, params=period).json()
+    assert len(rows) == 105 and all(row["humidity_pct"] == 2 for row in rows)
+    assert len(client.get(url, headers=headers).json()) == 30
+    assert client.get(url, headers=headers, params={**period, "limit": 1}).json() == rows[:1]
+    other = register(client, "period@example.com")
+    assert client.get(url, headers=other, params=period).status_code == 404
+    for invalid in ({"start": period["start"]}, {"end": period["end"]},
+                    {**period, "start": period["end"]}, {**period, "end": "2026-12-03"}):
+        assert client.get(url, headers=headers, params=invalid).status_code == 422
+
+
 def test_reading_history_requires_owner_and_valid_limit(reading_endpoint):
     client, headers, url = reading_endpoint
     assert client.get(url).status_code == 401

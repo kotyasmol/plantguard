@@ -221,8 +221,9 @@ export type EnvironmentReading = {
   temperature_c: number | null;
 };
 
-export function listReadings(token: string, plantId: string): Promise<EnvironmentReading[]> {
-  return request(`/api/v1/plants/${plantId}/environment-readings`, {}, token);
+export function listReadings(token: string, plantId: string, period?: { start: string; end: string }): Promise<EnvironmentReading[]> {
+  const query = period ? `?${new URLSearchParams(period)}` : "";
+  return request(`/api/v1/plants/${plantId}/environment-readings${query}`, {}, token);
 }
 
 export function addReading(token: string, plantId: string, values: {
