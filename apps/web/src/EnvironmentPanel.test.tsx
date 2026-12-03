@@ -21,6 +21,9 @@ it("lets users inspect coincident points one at a time", () => {
   render(<ReadingChart readings={readings} metric="temperature_c" careEvents={[]} target="second" />);
   const chart = screen.getByRole("img", { name: "График температуры" });
   expect(chart.querySelectorAll(".reading-value")).toHaveLength(1);
+  const xs = Array.from(chart.querySelectorAll(".reading-point circle:last-child"), el => Number(el.getAttribute("cx")));
+  expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(144);
+  expect(xs[2] - xs[1]).toBeCloseTo(xs[1] - xs[0]);
   expect(screen.getByText(/Замер 2 из 3/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Следующий замер" }));
   expect(screen.getByText(/Замер 3 из 3/)).toBeVisible();
@@ -66,20 +69,21 @@ it("reloads a concurrent correction before allowing another save", async () => {
   expect(screen.getByRole("cell", { name: "0" })).toBeVisible();
 });
 
-it("places readings and care on one time scale, keeping coincident events selectable", () => {
+it("spaces readings evenly and positions care between neighboring readings", () => {
   const hour = (n: number) => new Date(Date.UTC(2026, 11, 2, n)).toISOString();
   const readings = [8, 2, 0].map(n => ({
     id: String(n), plant_id: "fern", occurred_at: hour(n), temperature_c: n, humidity_pct: null,
   }));
-  const careEvents = ["watered", "fertilized", "moved", "watered"].map((action, i) => ({
-    id: String(i), plant_id: "fern", action_type: action, performed_at: hour(i === 3 ? 10 : 2),
+  const careEvents = ["watered", "fertilized", "moved", "watered", "watered"].map((action, i) => ({
+    id: String(i), plant_id: "fern", action_type: action, performed_at: hour([2, 2, 2, 10, 5][i]),
     created_at: hour(9), notes: i === 1 ? "Подкормка папоротника" : null,
   }));
   render(<ReadingChart readings={readings} metric="temperature_c" careEvents={careEvents}
     period={{ start: hour(0), end: hour(10) }} />);
   const xs = Array.from(screen.getByRole("img").querySelectorAll("circle"), el => Number(el.getAttribute("cx")));
-  expect((xs[2] - xs[1]) / (xs[1] - xs[0])).toBeCloseTo(3);
-  const [water, feed] = screen.getAllByRole("button");
+  expect(xs[2] - xs[1]).toBeCloseTo(xs[1] - xs[0]);
+  const [water, feed, between] = screen.getAllByRole("button");
+  expect(Number.parseFloat(between.style.left)).toBeCloseTo((xs[1] + xs[2]) / 2);
   expect(Number.parseFloat(water.style.left)).toBeCloseTo(xs[1]);
   expect(water.style.left).toBe(feed.style.left);
   expect(water.style.top).not.toBe(feed.style.top);

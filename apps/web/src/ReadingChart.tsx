@@ -16,7 +16,7 @@ export function ReadingChart({ readings, metric, target, careEvents, period }: P
   const [activeId, setActiveId] = useState<string>();
   const [readingId, setReadingId] = useState<string>();
   const plot = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(320);
+  const [viewport, setViewport] = useState(320);
   useEffect(() => { selected.current?.scrollIntoView?.({ block: "center", inline: "center" }); }, [target, readings]);
 
   // The API returns newest first. Keep both metrics on the same time interval.
@@ -37,24 +37,43 @@ export function ReadingChart({ readings, metric, target, careEvents, period }: P
   const hasData = Boolean(points.length || care.length);
   useEffect(() => {
     if (!plot.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, entry.contentRect.width)));
+    const observer = new ResizeObserver(([entry]) => setViewport(entry.contentRect.width));
     observer.observe(plot.current);
     return () => observer.disconnect();
   }, [hasData]);
-  if (!hasData) return <p>{missing}</p>;
-
-  const last = period ? end : Math.max(Date.parse(readings[0].occurred_at), care.at(-1)?.time ?? start);
+  const times = points.map(p => p.time);
+  // Reserve space for care before the first or after the last visible measurement.
+  const before = care.length > 0 && times.length > 0 && care[0].time < times[0];
+  const anchors = times.length ? [...times] : [...new Set(care.map(item => item.time))];
+  if (before) anchors.unshift(care[0].time);
+  const lastCare = care.at(-1);
+  if (lastCare && lastCare.time > anchors[anchors.length - 1]) anchors.push(lastCare.time);
+  const width = Math.max(viewport, 144 * (anchors.length - 1) + 128);
+  const slot = (i: number) => anchors.length <= 1 ? width / 2 : 64 + i * (width - 128) / (anchors.length - 1);
+  const x = (i: number) => slot(i + Number(before));
   const current = points.find(p => p.id === readingId) ?? points.find(p => p.id === target) ?? points.at(-1);
   const index = current ? points.indexOf(current) : -1;
-  const x = (time: number) => last === start ? width / 2 : 56 + (width - 112) * (time - start) / (last - start);
+  const activeX = x(index);
+  useEffect(() => {
+    const el = plot.current;
+    if (!el || index < 0 || !el.clientWidth) return;
+    if (activeX < el.scrollLeft + 32 || activeX > el.scrollLeft + el.clientWidth - 32) {
+      el.scrollLeft = activeX - el.clientWidth / 2;
+    }
+  }, [activeX, index, viewport]);
+  if (!hasData) return <p>{missing}</p>;
   const low = points.reduce((min, p) => Math.min(min, p.value), Infinity);
   const high = points.reduce((max, p) => Math.max(max, p.value), -Infinity);
   const y = (value: number) => high === low ? 44 : 72 - 56 * (value - low) / (high - low);
   const unit = metric === "temperature_c" ? "°C" : "%";
 
   const laneEnds: number[] = [];
+  let left = 0;
   const markers = care.map(item => {
-    const center = x(item.time);
+    while (left + 1 < anchors.length && anchors[left + 1] <= item.time) left++;
+    const next = anchors[left + 1];
+    const fraction = next === undefined ? 0 : (item.time - anchors[left]) / (next - anchors[left]);
+    const center = slot(left + fraction);
     let lane = laneEnds.findIndex(right => right + 4 <= center - 52);
     if (lane === -1) lane = laneEnds.length;
     laneEnds[lane] = center + 52;
@@ -67,23 +86,24 @@ export function ReadingChart({ readings, metric, target, careEvents, period }: P
       <div className="chart-timeline" style={{ width, height: 155 + laneEnds.length * 38 }}>
         <svg width={width} height="155" role="img" aria-label={metric === "temperature_c" ? "График температуры" : "График влажности"}>
           {markers.map(({ event, center }) => <line key={event.id} x1={center} x2={center} y1="8" y2="155" className="care-guide" />)}
-          <polyline fill="none" stroke="currentColor" strokeWidth="2" points={points.map(p => `${x(p.time)},${y(p.value)}`).join(" ")} />
-          {points.map(p => <g key={p.id} ref={p.id === target ? selected : undefined}
+          <polyline fill="none" stroke="currentColor" strokeWidth="2" points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} />
+          {points.map((p, i) => <g key={p.id} ref={p.id === target ? selected : undefined}
             className="reading-point" onPointerEnter={event => { if (event.pointerType === "mouse") setReadingId(p.id); }}
             onClick={() => setReadingId(p.id)}>
             <title>{dateTime(p.time)} · {p.value} {unit}</title>
-            <rect x={x(p.time) - 12} y={y(p.value) - 12} width="24" height="24" fill="transparent" />
-            {p.id === target && <circle cx={x(p.time)} cy={y(p.value)} r="8" fill="none" stroke="#ffd26e" strokeWidth="3" aria-label="Замер из уведомления" />}
-            <circle cx={x(p.time)} cy={y(p.value)} r="3" fill="currentColor" />
+            <rect x={x(i) - 12} y={y(p.value) - 12} width="24" height="24" fill="transparent" />
+            {p.id === target && <circle cx={x(i)} cy={y(p.value)} r="8" fill="none" stroke="#ffd26e" strokeWidth="3" aria-label="Замер из уведомления" />}
+            <circle cx={x(i)} cy={y(p.value)} r="3" fill="currentColor" />
           </g>)}
           {current && <g pointerEvents="none" textAnchor="middle">
-            <rect x={x(current.time) - 5} y={y(current.value) - 5} width="10" height="10" rx="5" className="selected-reading" />
-            <text className="reading-value" x={x(current.time)} y={y(current.value) + (y(current.value) < 30 ? 23 : -10)}>
+            <rect x={activeX - 5} y={y(current.value) - 5} width="10" height="10" rx="5" className="selected-reading" />
+            <text className="reading-value" x={activeX} y={y(current.value) + (y(current.value) < 30 ? 23 : -10)}>
               {current.value.toLocaleString("ru-RU")} {unit}
             </text>
           </g>}
-          <text className="reading-date" x="4" y="126">{dateTime(start)}</text>
-          {last !== start && <text className="reading-date" x={width - 4} y="126" textAnchor="end">{dateTime(last)}</text>}
+          {anchors.map((time, i) => <text key={i} className="reading-date" x={slot(i)} y="126" textAnchor="middle">
+            {dateTime(time)}
+          </text>)}
         </svg>
         {markers.map(({ event, center, lane, label, time }) => <button key={event.id} className="chart-care"
           style={{ left: center, top: 155 + lane * 38 }} aria-label={`${label} · ${dateTime(time)}`}
