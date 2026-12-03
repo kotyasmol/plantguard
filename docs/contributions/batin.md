@@ -25,6 +25,7 @@
 | 2026-12-02 | Добавлены выбор периода истории, таблица замеров и выгрузка выбранных данных в CSV. | `feat: filter and export plant reading history` | `plant_history.py`, `api.ts`, `EnvironmentPanel.tsx`, `ReadingHistory.tsx`, тесты API и интерфейса |
 | 2026-12-02 | Переведены замеры на временную шкалу, добавлены отметки полива и подкормки с комментариями. | `feat: show plant care on the reading timeline` | `ReadingChart.tsx`, `EnvironmentPanel.tsx`, `App.tsx`, `styles.css`, тесты Vitest и Chromium |
 | 2026-12-02 | Добавлены исправление замеров, история версий и отображение исходного значения в уведомлениях. | `feat: correct environment readings with version history` | `ReadingEditor.tsx`, `ReadingHistory.tsx`, `alerts.py`, `plant_history.py`, миграция `0008`, тесты API, Vitest и Chromium |
+| 2026-12-03 | Добавлены выбор точки на графике и последовательный просмотр совпадающих замеров. | `fix: clarify overlapping reading points` | `ReadingChart.tsx`, `styles.css`, `EnvironmentPanel.test.tsx` |
 
 ## В планах
 

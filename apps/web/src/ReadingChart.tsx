@@ -14,6 +14,9 @@ const dateTime = (time: number) => new Date(time).toLocaleString("ru-RU");
 export function ReadingChart({ readings, metric, target, careEvents, period }: Props) {
   const selected = useRef<SVGGElement>(null);
   const [activeId, setActiveId] = useState<string>();
+  const [readingId, setReadingId] = useState<string>();
+  const plot = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(320);
   useEffect(() => { selected.current?.scrollIntoView?.({ block: "center", inline: "center" }); }, [target, readings]);
 
   // The API returns newest first. Keep both metrics on the same time interval.
@@ -31,22 +34,24 @@ export function ReadingChart({ readings, metric, target, careEvents, period }: P
     return value === null ? [] : [{ id: item.id, time: Date.parse(item.occurred_at), value }];
   }).reverse();
   const missing = "Для этого показателя пока нет измерений.";
-  if (!points.length && !care.length) return <p>{missing}</p>;
+  const hasData = Boolean(points.length || care.length);
+  useEffect(() => {
+    if (!plot.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, entry.contentRect.width)));
+    observer.observe(plot.current);
+    return () => observer.disconnect();
+  }, [hasData]);
+  if (!hasData) return <p>{missing}</p>;
 
   const last = period ? end : Math.max(Date.parse(readings[0].occurred_at), care.at(-1)?.time ?? start);
-  const width = Math.max(300, points.length * 82 + 32);
+  const current = points.find(p => p.id === readingId) ?? points.find(p => p.id === target) ?? points.at(-1);
+  const index = current ? points.indexOf(current) : -1;
   const x = (time: number) => last === start ? width / 2 : 56 + (width - 112) * (time - start) / (last - start);
   const low = points.reduce((min, p) => Math.min(min, p.value), Infinity);
   const high = points.reduce((max, p) => Math.max(max, p.value), -Infinity);
   const y = (value: number) => high === low ? 44 : 72 - 56 * (value - low) / (high - low);
   const unit = metric === "temperature_c" ? "°C" : "%";
-  // Keep the labels apart while their leaders point to the exact timestamps.
-  let previousLabel = -82;
-  const labels = points.map((point, index) => {
-    const rightLimit = width - 41 - (points.length - 1 - index) * 82;
-    previousLabel = Math.min(rightLimit, Math.max(x(point.time), previousLabel + 82, 41));
-    return previousLabel;
-  });
+
   const laneEnds: number[] = [];
   const markers = care.map(item => {
     const center = x(item.time);
@@ -58,20 +63,27 @@ export function ReadingChart({ readings, metric, target, careEvents, period }: P
   const active = markers.find(item => item.event.id === activeId);
   return <figure className="reading-chart">
     <figcaption>{points.length ? `Диапазон ${low}–${high} ${unit} · Последнее значение ${points[points.length - 1].value} ${unit}` : missing}</figcaption>
-    <div className="reading-plot" tabIndex={0} role="region" aria-label="История измерений">
+    <div ref={plot} className="reading-plot" tabIndex={0} role="region" aria-label="История измерений">
       <div className="chart-timeline" style={{ width, height: 155 + laneEnds.length * 38 }}>
         <svg width={width} height="155" role="img" aria-label={metric === "temperature_c" ? "График температуры" : "График влажности"}>
           {markers.map(({ event, center }) => <line key={event.id} x1={center} x2={center} y1="8" y2="155" className="care-guide" />)}
           <polyline fill="none" stroke="currentColor" strokeWidth="2" points={points.map(p => `${x(p.time)},${y(p.value)}`).join(" ")} />
-          {points.map((p, index) => <g key={p.id} ref={p.id === target ? selected : undefined} textAnchor="middle">
+          {points.map(p => <g key={p.id} ref={p.id === target ? selected : undefined}
+            className="reading-point" onPointerEnter={event => { if (event.pointerType === "mouse") setReadingId(p.id); }}
+            onClick={() => setReadingId(p.id)}>
             <title>{dateTime(p.time)} · {p.value} {unit}</title>
-            <line x1={x(p.time)} y1={y(p.value) + 4} x2={labels[index]} y2="94" className="reading-leader" />
+            <rect x={x(p.time) - 12} y={y(p.value) - 12} width="24" height="24" fill="transparent" />
             {p.id === target && <circle cx={x(p.time)} cy={y(p.value)} r="8" fill="none" stroke="#ffd26e" strokeWidth="3" aria-label="Замер из уведомления" />}
             <circle cx={x(p.time)} cy={y(p.value)} r="3" fill="currentColor" />
-            <text className="reading-value" x={labels[index]} y="109">{p.value.toLocaleString("ru-RU")} {unit}</text>
-            <text className="reading-date" x={labels[index]} y="126">{new Date(p.time).toLocaleDateString("ru-RU")}</text>
-            <text className="reading-date" x={labels[index]} y="142">{new Date(p.time).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</text>
           </g>)}
+          {current && <g pointerEvents="none" textAnchor="middle">
+            <rect x={x(current.time) - 5} y={y(current.value) - 5} width="10" height="10" rx="5" className="selected-reading" />
+            <text className="reading-value" x={x(current.time)} y={y(current.value) + (y(current.value) < 30 ? 23 : -10)}>
+              {current.value.toLocaleString("ru-RU")} {unit}
+            </text>
+          </g>}
+          <text className="reading-date" x="4" y="126">{dateTime(start)}</text>
+          {last !== start && <text className="reading-date" x={width - 4} y="126" textAnchor="end">{dateTime(last)}</text>}
         </svg>
         {markers.map(({ event, center, lane, label, time }) => <button key={event.id} className="chart-care"
           style={{ left: center, top: 155 + lane * 38 }} aria-label={`${label} · ${dateTime(time)}`}
@@ -80,6 +92,14 @@ export function ReadingChart({ readings, metric, target, careEvents, period }: P
         </button>)}
       </div>
     </div>
+    {current && <div className="reading-selection">
+      <button className="button button-outline" aria-label="Предыдущий замер" disabled={index === 0}
+        onClick={() => setReadingId(points[index - 1].id)}>←</button>
+      <span aria-live="polite">Замер {index + 1} из {points.length} · {current.value.toLocaleString("ru-RU")} {unit}
+        <time dateTime={new Date(current.time).toISOString()}>{dateTime(current.time)}</time></span>
+      <button className="button button-outline" aria-label="Следующий замер" disabled={index === points.length - 1}
+        onClick={() => setReadingId(points[index + 1].id)}>→</button>
+    </div>}
     {active && <p role="status"><strong>{active.label}</strong> · <time dateTime={active.event.performed_at}>{dateTime(active.time)}</time>
       {" · "}{active.event.notes || "Без комментария"}</p>}
   </figure>;

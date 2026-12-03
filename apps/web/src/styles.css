@@ -103,7 +103,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .reading-plot { overflow-x: auto; margin-top: .75rem; }
 .chart-timeline { position: relative; margin-inline: auto; }
 .chart-timeline svg { display: block; }
-.reading-leader { stroke: currentColor; opacity: .35; }
+.reading-point { cursor: pointer; }
+.selected-reading { fill: var(--mint); stroke: var(--forest-950); stroke-width: 2px; }
+.reading-selection { display: flex; justify-content: center; align-items: center; gap: .75rem; margin-block: .75rem; }
+.reading-selection span { text-align: center; font-variant-numeric: tabular-nums; }
+.reading-selection time { display: block; font-size: .85rem; color: var(--ivory); }
+.reading-selection button { min-width: 44px; padding: 0 .75rem; }
 .care-guide { stroke: #ffd26e; stroke-dasharray: 3 4; opacity: .65; }
 .chart-care { position: absolute; transform: translateX(-50%); width: 104px; min-height: 34px; border: 1px solid #ffd26e; border-radius: 12px; background: var(--forest-950); color: #ffd26e; cursor: pointer; }
 .chart-care[aria-expanded="true"] { background: #ffd26e; color: var(--forest-950); }

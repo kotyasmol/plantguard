@@ -14,6 +14,21 @@ function openPanel() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("lets users inspect coincident points one at a time", () => {
+  const readings = ["third", "second", "first"].map(id => ({
+    id, plant_id: "fern", occurred_at: "2026-12-03T08:30:00Z", temperature_c: 20, humidity_pct: null,
+  }));
+  render(<ReadingChart readings={readings} metric="temperature_c" careEvents={[]} target="second" />);
+  const chart = screen.getByRole("img", { name: "График температуры" });
+  expect(chart.querySelectorAll(".reading-value")).toHaveLength(1);
+  expect(screen.getByText(/Замер 2 из 3/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Следующий замер" }));
+  expect(screen.getByText(/Замер 3 из 3/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Следующий замер" })).toBeDisabled();
+  fireEvent.click(chart.querySelector(".reading-point")!);
+  expect(screen.getByText(/Замер 1 из 3/)).toBeVisible();
+});
+
 it("reloads a concurrent correction before allowing another save", async () => {
   const reading = { id: "r", plant_id: "fern", occurred_at: "2026-12-01T10:00:00Z",
     temperature_c: null, humidity_pct: 5, revision: 1 };
@@ -148,8 +163,10 @@ it("loads history, accepts a zero humidity reading and charts only measured valu
   expect(fetchMock).toHaveBeenLastCalledWith("/api/v1/plants/fern/environment-readings",
     expect.objectContaining({ method: "POST", body: '{"humidity_pct":0}' }));
   expect(screen.getByRole("img", { name: "График влажности" }).querySelectorAll("circle")).toHaveLength(2);
-  expect(screen.getByText("25 %")).toBeVisible();
   expect(screen.getByText("0 %")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Предыдущий замер" }));
+  expect(screen.getByText("25 %")).toBeVisible();
+  expect(screen.queryByText("0 %")).toBeNull();
   expect(screen.getByText(/Последнее значение 0 %/)).toBeVisible();
   fireEvent.change(screen.getByLabelText("Показатель на графике"), { target: { value: "temperature_c" } });
   expect(screen.getByText("Для этого показателя пока нет измерений.")).toBeVisible();
