@@ -291,6 +291,20 @@ class EnvironmentReading(CreatedAtMixin, Base):
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"), nullable=False)
+
+
+class ReadingCorrection(CreatedAtMixin, Base):
+    __tablename__ = "reading_corrections"
+
+    reading_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("environment_readings.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    temperature_c: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
+    humidity_pct: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
+    reason: Mapped[Optional[str]] = mapped_column(String(300))
 
 
 class PlantAlert(CreatedAtMixin, Base):

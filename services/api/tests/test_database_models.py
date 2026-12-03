@@ -14,6 +14,7 @@ def test_domain_model_contains_expected_tables():
         "care_events",
         "assessments",
         "environment_readings",
+        "reading_corrections",
         "plant_alerts",
     }
 
@@ -33,3 +34,4 @@ def test_dependent_records_are_deleted_with_their_parent():
     assert foreign_keys[("plants", "owner_id")] == "CASCADE"
     assert foreign_keys[("environment_readings", "plant_id")] == "CASCADE"
     assert foreign_keys[("plant_alerts", "plant_id")] == "CASCADE"
+    assert foreign_keys[("reading_corrections", "reading_id")] == "CASCADE"

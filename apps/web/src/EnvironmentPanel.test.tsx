@@ -14,6 +14,43 @@ function openPanel() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("reloads a concurrent correction before allowing another save", async () => {
+  const reading = { id: "r", plant_id: "fern", occurred_at: "2026-12-01T10:00:00Z",
+    temperature_c: null, humidity_pct: 5, revision: 1 };
+  let version = 1;
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path.endsWith("/corrections")) return response({
+      current: { ...reading, revision: version, humidity_pct: version === 1 ? 5 : 45 }, corrections: [],
+    });
+    if (init?.method === "PUT") {
+      const body = JSON.parse(String(init.body));
+      if (body.expected_revision === 1) {
+        version = 2;
+        return { ok: false, status: 409, json: async () => ({ detail: "Замер уже изменён." }) } as Response;
+      }
+      return response({ ...reading, revision: 3, humidity_pct: body.humidity_pct });
+    }
+    return response([reading]);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  openPanel();
+  fireEvent.click(await screen.findByText("Исправить"));
+  const label = "Исправленная влажность, %";
+  fireEvent.change(await screen.findByLabelText(label), { target: { value: "" } });
+  fireEvent.click(screen.getByText("Сохранить исправление"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("хотя бы один");
+  fireEvent.change(screen.getByLabelText(label), { target: { value: "50" } });
+  fireEvent.click(screen.getByText("Сохранить исправление"));
+  expect(await screen.findByText("Загрузить текущую версию")).toBeVisible();
+  expect(screen.getByText("Сохранить исправление")).toBeDisabled();
+  fireEvent.click(screen.getByText("Загрузить текущую версию"));
+  await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue(45));
+  fireEvent.change(screen.getByLabelText(label), { target: { value: "0" } });
+  fireEvent.click(screen.getByText("Сохранить исправление"));
+  expect(await screen.findByText("Изменения замера сохранены.")).toBeVisible();
+  expect(screen.getByRole("cell", { name: "0" })).toBeVisible();
+});
+
 it("places readings and care on one time scale, keeping coincident events selectable", () => {
   const hour = (n: number) => new Date(Date.UTC(2026, 11, 2, n)).toISOString();
   const readings = [8, 2, 0].map(n => ({

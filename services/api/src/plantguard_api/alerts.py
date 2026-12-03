@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import Plant, User, get_session
-from .database.models import EnvironmentReading, PlantAlert
+from .database.models import EnvironmentReading, PlantAlert, ReadingCorrection
 from .events import source_reading_id
 from .schemas import EnvironmentReadingResult, PlantAlertResult
 from .security import get_current_user
@@ -26,14 +26,23 @@ def alert_results(session: Session, alerts: list[PlantAlert]) -> list[PlantAlert
         if reading_id is not None:
             by_reading[reading_id] = alert
     readings = {}
+    original = {}
     if by_reading:
-        for item in session.scalars(select(EnvironmentReading).where(
+        for item, first in session.execute(select(EnvironmentReading, ReadingCorrection).outerjoin(
+            ReadingCorrection, (ReadingCorrection.reading_id == EnvironmentReading.id)
+            & (ReadingCorrection.revision == 1),
+        ).where(
             EnvironmentReading.id.in_(by_reading)
         )):
             if item.plant_id == by_reading[item.id].plant_id:
-                readings[by_reading[item.id].id] = EnvironmentReadingResult.model_validate(item)
+                alert = by_reading[item.id]
+                readings[alert.id] = EnvironmentReadingResult.model_validate(item)
+                if first is not None:
+                    value = (first.humidity_pct if alert.alert_code.startswith("humidity")
+                             else first.temperature_c)
+                    original[alert.id] = float(value) if value is not None else None
     return [PlantAlertResult.model_validate(alert).model_copy(
-        update={"reading": readings.get(alert.id)}
+        update={"reading": readings.get(alert.id), "original_value": original.get(alert.id)}
     ) for alert in alerts]
 
 

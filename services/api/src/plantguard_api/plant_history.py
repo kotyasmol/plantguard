@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session, selectinload
 from .config import Settings, get_settings
 from .database import Assessment as AssessmentRecord
 from .database import CareEvent, Observation, Photo, Plant, User, get_session
-from .database.models import EnvironmentReading
+from .database.models import EnvironmentReading, ReadingCorrection
 from .dependencies import (
     get_explanation_generator,
     get_photo_comparator,
@@ -70,6 +70,7 @@ from .schemas import (
     CareEventResult,
     CareIntervals,
     CareSchedule,
+    CorrectionResult,
     DecisionAssessmentResult,
     DecisionEvidenceResult,
     EnvironmentLimits,
@@ -85,6 +86,8 @@ from .schemas import (
     PlantHistoryResult,
     PlantResult,
     PlantSpeciesUpdate,
+    ReadingHistoryResult,
+    ReadingReplacement,
     SpeciesCandidateResult,
     StoredAssessmentResult,
     TextAnalysisResult,
@@ -244,6 +247,63 @@ def create_environment_reading(
     )
     session.commit()
     return result
+
+
+def owned_reading(plant_id: UUID, reading_id: UUID, owner_id: UUID):
+    return select(EnvironmentReading).join(Plant).where(
+        Plant.owner_id == owner_id, EnvironmentReading.plant_id == plant_id,
+        EnvironmentReading.id == reading_id,
+    )
+
+
+@router.put("/{plant_id}/environment-readings/{reading_id}")
+def correct_reading(
+    plant_id: UUID,
+    reading_id: UUID,
+    payload: ReadingReplacement,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> EnvironmentReadingResult:
+    query = owned_reading(plant_id, reading_id, current_user.id)
+    reading = session.scalar(query.with_for_update(of=EnvironmentReading))
+    if reading is None:
+        raise HTTPException(404, "Замер не найден")
+    if reading.revision != payload.expected_revision:
+        raise HTTPException(409, "Замер уже изменён. Загрузите текущую версию.")
+    values = (payload.temperature_c, payload.humidity_pct)
+    if (reading.temperature_c, reading.humidity_pct) != values:
+        session.add(ReadingCorrection(
+            reading_id=reading.id, revision=reading.revision,
+            temperature_c=reading.temperature_c, humidity_pct=reading.humidity_pct,
+            reason=(payload.reason or "").strip() or None,
+        ))
+        reading.temperature_c = payload.temperature_c
+        reading.humidity_pct = payload.humidity_pct
+        reading.revision += 1
+        session.flush()
+    result = EnvironmentReadingResult.model_validate(reading)
+    session.commit()
+    return result
+
+
+@router.get("/{plant_id}/environment-readings/{reading_id}/corrections")
+def get_reading_corrections(
+    plant_id: UUID,
+    reading_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> ReadingHistoryResult:
+    reading = session.scalar(owned_reading(plant_id, reading_id, current_user.id)
+                             .with_for_update(read=True, of=EnvironmentReading))
+    if reading is None:
+        raise HTTPException(404, "Замер не найден")
+    corrections = session.scalars(select(ReadingCorrection).where(
+        ReadingCorrection.reading_id == reading_id,
+    ).order_by(ReadingCorrection.revision.desc()))
+    return ReadingHistoryResult(
+        current=EnvironmentReadingResult.model_validate(reading),
+        corrections=[CorrectionResult.model_validate(row) for row in corrections],
+    )
 
 
 @router.get("/{plant_id}/environment-readings", response_model=list[EnvironmentReadingResult])

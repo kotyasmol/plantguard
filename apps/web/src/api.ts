@@ -200,6 +200,7 @@ export function saveLimits(token: string, plantId: string, values: EnvironmentLi
 }
 
 export type PlantAlert = {
+  original_value?: number | null;
   reading?: EnvironmentReading | null;
   id: string;
   plant_id: string;
@@ -214,6 +215,7 @@ export function listAlerts(token: string, signal?: AbortSignal): Promise<PlantAl
 }
 
 export type EnvironmentReading = {
+  revision?: number;
   id: string;
   plant_id: string;
   occurred_at: string;
@@ -232,6 +234,21 @@ export function addReading(token: string, plantId: string, values: {
 }): Promise<EnvironmentReading> {
   return request(`/api/v1/plants/${plantId}/environment-readings`, {
     method: "POST", body: JSON.stringify(values),
+  }, token);
+}
+
+type Measurement = Pick<EnvironmentReading, "temperature_c" | "humidity_pct">;
+export type Correction = Measurement & { revision: number; reason: string | null; created_at: string };
+export type ReadingVersions = { current: EnvironmentReading; corrections: Correction[] };
+
+export function loadReadingVersions(token: string, plantId: string, readingId: string) {
+  return request<ReadingVersions>(`/api/v1/plants/${plantId}/environment-readings/${readingId}/corrections`, {}, token);
+}
+
+export function correctReading(token: string, plantId: string, readingId: string,
+  values: Measurement & { expected_revision: number; reason: string | null }) {
+  return request<EnvironmentReading>(`/api/v1/plants/${plantId}/environment-readings/${readingId}`, {
+    method: "PUT", body: JSON.stringify(values),
   }, token);
 }
 

@@ -258,6 +258,67 @@ def test_history_period_includes_start_excludes_end_and_keeps_all_rows(
         assert client.get(url, headers=headers, params=invalid).status_code == 422
 
 
+def test_correcting_a_reading_preserves_the_original_alert_and_all_versions(
+    history_client, reading_endpoint,
+):
+    client, headers, url = reading_endpoint
+    initial = client.post(url, headers=headers, json={"humidity_pct": 5}).json()
+    path = f"{url}/{initial['id']}"
+    with history_client() as session:
+        session.add(PlantAlert(
+            plant_id=UUID(initial["plant_id"]), event_id=initial["id"] + ":environment",
+            alert_code="humidity_too_low", severity="critical",
+            occurred_at=datetime.now(timezone.utc),
+        ))
+        session.commit()
+    assert initial["revision"] == 1
+    assert client.get(path + "/corrections", headers=headers).json()["corrections"] == []
+    change = {"expected_revision": 1, "temperature_c": None, "humidity_pct": 50, "reason": "typo"}
+    updated = client.put(path, headers=headers, json=change)
+    assert updated.status_code == 200
+    assert updated.json()["id"] == initial["id"]
+    assert updated.json()["revision"] == 2
+    assert client.put(path, headers=headers, json=change).status_code == 409
+    unchanged = client.put(path, headers=headers, json={**change, "expected_revision": 2})
+    assert unchanged.json()["revision"] == 2
+    second = {**change, "expected_revision": 2, "temperature_c": 0, "humidity_pct": None}
+    assert client.put(path, headers=headers, json=second).json()["revision"] == 3
+    history = client.get(path + "/corrections", headers=headers).json()
+    assert history["current"] == client.get(url, headers=headers).json()[0]
+    assert history["current"]["humidity_pct"] is None
+    assert history["current"]["temperature_c"] == 0
+    assert [(row["revision"], row["humidity_pct"]) for row in history["corrections"]] == [
+        (2, 50), (1, 5),
+    ]
+    assert history["corrections"][1]["reason"] == "typo"
+    alert = client.get("/api/v1/alerts", headers=headers).json()[0]
+    assert alert["original_value"] == 5
+    assert alert["reading"] == history["current"]
+    assert alert["acknowledged_at"] is None
+    with history_client() as session:
+        assert len(session.scalars(select(OutboxEvent)).all()) == 1
+
+
+def test_corrections_validate_both_measurements_and_isolate_the_owner(reading_endpoint):
+    client, headers, url = reading_endpoint
+    reading = client.post(url, headers=headers, json={"temperature_c": 15}).json()
+    path = f"{url}/{reading['id']}"
+    other = register(client, "corrections@example.com")
+    change = {"expected_revision": 1, "humidity_pct": 0, "temperature_c": None}
+    assert client.put(path, json=change).status_code == 401
+    assert client.put(path, headers=other, json=change).status_code == 404
+    assert client.get(path + "/corrections", headers=other).status_code == 404
+    assert client.put(f"{url}/{uuid4()}", headers=headers, json=change).status_code == 404
+    for invalid in (
+        {"humidity_pct": None}, {"temperature_c": 71}, {"humidity_pct": 12.345},
+        {"expected_revision": False}, {"reason": "x" * 301},
+    ):
+        assert client.put(path, headers=headers, json={**change, **invalid}).status_code == 422
+    assert client.put(path, headers=headers, json={"expected_revision": 1, "humidity_pct": 5}
+                      ).status_code == 422
+    assert client.get(path + "/corrections", headers=headers).json()["corrections"] == []
+
+
 def test_reading_history_requires_owner_and_valid_limit(reading_endpoint):
     client, headers, url = reading_endpoint
     assert client.get(url).status_code == 401

@@ -19,6 +19,7 @@ EXPECTED_TABLES = {
     "assessments",
     "outbox_events",
     "environment_readings",
+    "reading_corrections",
     "plant_alerts",
 }
 EXPECTED_CHECKS = {
@@ -124,11 +125,15 @@ def assert_cascade_delete(engine: Engine) -> None:
             ),
             {"plant_id": plant_id},
         )
+        connection.execute(text(
+            "INSERT INTO reading_corrections (reading_id, revision, humidity_pct) "
+            "SELECT id, revision, humidity_pct FROM environment_readings WHERE plant_id = :id"
+        ), {"id": plant_id})
         connection.execute(text("DELETE FROM plants WHERE id = :id"), {"id": plant_id})
 
         for table in (
             "observations", "photos", "care_events", "assessments",
-            "environment_readings", "plant_alerts",
+            "environment_readings", "plant_alerts", "reading_corrections",
         ):
             remaining = connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
             if remaining:
@@ -145,6 +150,11 @@ def main() -> None:
     assert_cascade_delete(engine)
     print("[ok] migration upgrade and constraints")
 
+    command.downgrade(config, "0007_environment_limits")
+    if "reading_corrections" in inspect(engine).get_table_names():
+        raise AssertionError("migration 0008 did not remove the correction history")
+    if "revision" in {c["name"] for c in inspect(engine).get_columns("environment_readings")}:
+        raise AssertionError("migration 0008 did not remove the reading revision")
     if "environment_limits" not in {c["name"] for c in inspect(engine).get_columns("plants")}:
         raise AssertionError("migration 0007 did not add environment limits")
     command.downgrade(config, "0006_care_intervals")
@@ -156,7 +166,7 @@ def main() -> None:
         raise AssertionError("migration 0006 did not remove care intervals")
     command.downgrade(config, "0004_user_passwords")
     tables = set(inspect(engine).get_table_names())
-    new_tables = {"environment_readings", "plant_alerts"}
+    new_tables = {"environment_readings", "plant_alerts", "reading_corrections"}
     if tables & new_tables or (EXPECTED_TABLES - new_tables) - tables:
         raise AssertionError("migration 0005 did not restore the 0004 schema")
     command.upgrade(config, "head")

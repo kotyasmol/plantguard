@@ -7,6 +7,16 @@ const titles: Record<PlantAlert["alert_code"], string> = {
   temperature_too_high: "Высокая температура",
 };
 
+function AlertMeasurement({ alert }: { alert: PlantAlert }) {
+  const humidity = alert.alert_code.startsWith("humidity");
+  const unit = humidity ? "%" : "°C";
+  const value = humidity ? alert.reading?.humidity_pct : alert.reading?.temperature_c;
+  const formatted = value == null ? "нет значения" : `${value.toLocaleString("ru-RU")} ${unit}`;
+  if ((alert.reading?.revision ?? 1) === 1) return <span>{formatted}</span>;
+  return <span>Замер исправлен · {alert.original_value != null &&
+    <>при срабатывании: {alert.original_value.toLocaleString("ru-RU")} {unit} · </>}сейчас: {formatted}</span>;
+}
+
 type Props = {
   alerts: PlantAlert[];
   plants: Plant[];
@@ -31,11 +41,10 @@ export function AlertList({ alerts, plants, loading, error, pending, onRead, onR
             <li key={alert.id}>
               <strong>{titles[alert.alert_code]}</strong>
               <span>{plants.find((plant) => plant.id === alert.plant_id)?.nickname ?? "Растение"} · {alert.severity === "critical" ? "Критично" : "Предупреждение"}</span>
-              {alert.reading && <span>{alert.alert_code.startsWith("humidity")
-                ? `${alert.reading.humidity_pct?.toLocaleString("ru-RU")} %`
-                : `${alert.reading.temperature_c?.toLocaleString("ru-RU")} °C`}</span>}
+              {alert.reading && <AlertMeasurement alert={alert} />}
               <time dateTime={alert.occurred_at}>{new Date(alert.occurred_at).toLocaleString("ru-RU")}</time>
-              {alert.reading && <button className="button button-outline" onClick={() => onChart(alert)}>Показать на графике</button>}
+              {alert.reading && alert.reading[alert.alert_code.startsWith("humidity") ? "humidity_pct" : "temperature_c"] != null &&
+                <button className="button button-outline" onClick={() => onChart(alert)}>Показать на графике</button>}
               {alert.acknowledged_at ? <span>Прочитано</span> : (
                 <button className="button button-mint" disabled={loading || pending !== null} onClick={() => onRead(alert.id)}>
                   {pending === alert.id ? "Сохраняем…" : "Отметить прочитанным"}

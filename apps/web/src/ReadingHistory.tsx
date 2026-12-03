@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { EnvironmentReading } from "./api";
+import { ReadingEditor } from "./ReadingEditor";
 
 type Period = { start: string; end: string };
 
@@ -49,7 +50,11 @@ export function PeriodFilter({ onChange, disabled }: { onChange: (period?: Perio
   </fieldset>;
 }
 
-export function ReadingTable({ readings, plantId }: { readings: EnvironmentReading[]; plantId: string }) {
+export function ReadingTable({ readings, plantId, token, onUpdate }: {
+  readings: EnvironmentReading[]; plantId: string; token: string; onUpdate: (item: EnvironmentReading) => void;
+}) {
+  const [editing, setEditing] = useState<string>();
+  const selected = readings.find(item => item.id === editing);
   function download() {
     const rows = readings.map(item => [new Date(item.occurred_at).toISOString(),
       item.temperature_c?.toString().replace(".", ",") ?? "", item.humidity_pct?.toString().replace(".", ",") ?? ""].join(";"));
@@ -64,12 +69,19 @@ export function ReadingTable({ readings, plantId }: { readings: EnvironmentReadi
   if (!readings.length) return <p>За выбранный период замеров нет.</p>;
   return <>
     <div className="reading-table"><table><caption>Замеры за период · {readings.length}</caption>
-      <thead><tr><th>Дата и время</th><th>Температура, °C</th><th>Влажность, %</th></tr></thead>
+      <thead><tr><th>Дата и время</th><th>Температура, °C</th><th>Влажность, %</th><th>Действие</th></tr></thead>
       <tbody>{readings.map(item => <tr key={item.id}>
         <td><time dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleString("ru-RU")}</time></td>
         <td>{item.temperature_c?.toLocaleString("ru-RU") ?? "—"}</td><td>{item.humidity_pct?.toLocaleString("ru-RU") ?? "—"}</td>
+        <td><button className="button button-outline" onClick={() => setEditing(item.id)}>Исправить</button>
+          {(item.revision ?? 1) > 1 && <small> · Версия {item.revision}</small>}</td>
       </tr>)}</tbody>
     </table></div>
+    {selected && <ReadingEditor key={selected.id} token={token} reading={selected}
+      onClose={() => setEditing(undefined)} onSave={item => {
+        onUpdate(item);
+        setEditing(current => current === item.id ? undefined : current);
+      }} />}
     <button className="button button-outline" onClick={download}>Скачать CSV</button>
   </>;
 }

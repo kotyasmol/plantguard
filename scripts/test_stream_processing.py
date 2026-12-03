@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 from uuid import uuid4
 
@@ -118,6 +119,24 @@ def check_alert_api() -> None:
         assert acknowledged["acknowledged_at"], acknowledged
         assert client.get("alerts", params={"unread": "true"}).raise_for_status().json() == []
         assert alert["reading"]["id"] == reading["id"]
+        reading_path = f"plants/{plant_id}/environment-readings/{reading['id']}"
+
+        def correct(value: int) -> httpx.Response:
+            return client.put(reading_path, json={
+                "expected_revision": 1, "temperature_c": None, "humidity_pct": value,
+            })
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(correct, [45, 50]))
+        assert sorted(response.status_code for response in responses) == [200, 409], responses
+        versions = client.get(reading_path + "/corrections").raise_for_status().json()
+        assert len(versions["corrections"]) == 1
+        assert versions["current"]["revision"] == 2
+        historical = client.get("alerts").raise_for_status().json()[0]
+        assert historical["original_value"] == reading["humidity_pct"]
+        assert historical["reading"] == versions["current"]
+        assert historical["acknowledged_at"] == acknowledged["acknowledged_at"]
+        print("[ok] concurrent corrections preserve the original alert and a single revision")
         client.put(f"plants/{plant_id}/environment-limits", json={
             "humidity_min": 60, "humidity_max": 85, "temperature_min": 10, "temperature_max": 35,
         }).raise_for_status()

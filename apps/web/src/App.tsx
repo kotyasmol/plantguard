@@ -424,7 +424,10 @@ export function App() {
           onCare={addCare}
         >
           <EnvironmentPanel key={history.plant.id} token={token} plantId={history.plant.id} careEvents={history.care_events}
-            alert={chartAlert?.plant_id === history.plant.id ? chartAlert : null} />
+            alert={chartAlert?.plant_id === history.plant.id ? chartAlert : null} onCorrect={reading => {
+              setChartAlert(item => item?.reading?.id === reading.id ? { ...item, reading } : item);
+              refreshAlerts(value => value + 1);
+            }} />
           <CareReminders key={`care-${history.plant.id}`} token={token} plantId={history.plant.id}
             eventCount={history.care_events.length} pending={carePending} onCare={addCare} />
         </PlantWorkspace>

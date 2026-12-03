@@ -127,6 +127,13 @@ class EnvironmentReadingCreate(BaseModel):
         return self
 
 
+class ReadingReplacement(EnvironmentReadingCreate):
+    humidity_pct: Optional[Decimal] = Field(ge=0, le=100, decimal_places=2)
+    temperature_c: Optional[Decimal] = Field(ge=-50, le=70, decimal_places=2)
+    expected_revision: int = Field(ge=1, strict=True)
+    reason: Optional[str] = Field(default=None, max_length=300)
+
+
 class EnvironmentReadingResult(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -135,6 +142,22 @@ class EnvironmentReadingResult(BaseModel):
     occurred_at: datetime
     temperature_c: Optional[float]
     humidity_pct: Optional[float]
+    revision: int
+
+
+class CorrectionResult(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    revision: int
+    created_at: datetime
+    temperature_c: Optional[float]
+    humidity_pct: Optional[float]
+    reason: Optional[str]
+
+
+class ReadingHistoryResult(BaseModel):
+    current: EnvironmentReadingResult
+    corrections: list[CorrectionResult]
 
 
 class PlantAlertResult(BaseModel):
@@ -147,6 +170,7 @@ class PlantAlertResult(BaseModel):
     occurred_at: datetime
     acknowledged_at: Optional[datetime]
     reading: Optional[EnvironmentReadingResult] = None
+    original_value: Optional[float] = None
 
 
 class CareIntervals(BaseModel):

@@ -7,8 +7,9 @@ import { addReading, EnvironmentReading, listReadings } from "./api";
 
 type Metric = "temperature_c" | "humidity_pct";
 
-export function EnvironmentPanel({ token, plantId, alert, careEvents = [] }: {
+export function EnvironmentPanel({ token, plantId, alert, careEvents = [], onCorrect }: {
   token: string; plantId: string; alert?: PlantAlert | null; careEvents?: CareEvent[];
+  onCorrect?: (item: EnvironmentReading) => void;
 }) {
   const target = alert?.plant_id === plantId ? alert.reading : null;
   const [limitsOpen, setLimitsOpen] = useState(false);
@@ -83,7 +84,12 @@ export function EnvironmentPanel({ token, plantId, alert, careEvents = [] }: {
         <option value="temperature_c">Температура</option><option value="humidity_pct">Влажность</option>
       </select></label>
       {loading ? <p>Загрузка показаний…</p> : loadFailed ? <p role="alert">Не удалось загрузить историю. <button disabled={saving} onClick={() => setRevision((v) => v + 1)}>Повторить</button></p> : <ReadingChart readings={displayed} metric={metric} target={target?.id} careEvents={careEvents} period={period} />}
-      {!loading && !loadFailed && <ReadingTable readings={displayed} plantId={plantId} />}
+      {!loading && !loadFailed && <ReadingTable readings={displayed} plantId={plantId} token={token} onUpdate={item => {
+        setReadings(rows => rows.map(row => row.id === item.id ? item : row));
+        setMetric(item[metric] !== null ? metric : item.temperature_c !== null ? "temperature_c" : "humidity_pct");
+        setMessage("Изменения замера сохранены.");
+        onCorrect?.(item);
+      }} />}
       <button className="button button-outline" aria-expanded={limitsOpen} onClick={() => setLimitsOpen(!limitsOpen)}>Настроить пороги</button>
       {limitsOpen && <EnvironmentLimitsForm token={token} plantId={plantId} />}
     </>}
