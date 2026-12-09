@@ -21,6 +21,7 @@ erDiagram
         uuid id PK
         uuid plant_id FK
         text description
+        json identification
         decimal humidity_pct
         decimal temperature_c
         timestamptz observed_at

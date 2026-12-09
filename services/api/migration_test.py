@@ -150,6 +150,13 @@ def main() -> None:
     assert_cascade_delete(engine)
     print("[ok] migration upgrade and constraints")
 
+    identification = next(c for c in inspect(engine).get_columns("observations")
+                          if c["name"] == "identification")
+    if not identification["nullable"]:
+        raise AssertionError("older observations must support a missing identification")
+    command.downgrade(config, "0008_reading_corrections")
+    if "identification" in {c["name"] for c in inspect(engine).get_columns("observations")}:
+        raise AssertionError("migration 0009 did not remove observation identification")
     command.downgrade(config, "0007_environment_limits")
     if "reading_corrections" in inspect(engine).get_table_names():
         raise AssertionError("migration 0008 did not remove the correction history")

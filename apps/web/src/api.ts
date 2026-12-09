@@ -38,6 +38,7 @@ export type Observation = {
   observed_at: string;
   created_at: string;
   photos: Photo[];
+  identification?: Identification | null;
 };
 
 export type CareEvent = {
@@ -97,6 +98,7 @@ export type Identification = {
   observation_id: string;
   candidates: SpeciesCandidate[];
   recognized: boolean;
+  rejected?: boolean;
   needs_review: boolean;
   model_version: string;
 };
@@ -300,8 +302,8 @@ export function assessObservation(
   );
 }
 
-export function rejectSpecies(token: string, plantId: string): Promise<Plant> {
-  return request(`/api/v1/plants/${plantId}/species-suggestion`, { method: "DELETE" }, token);
+export function rejectSpecies(token: string, plantId: string, observationId: string): Promise<Plant> {
+  return request(`/api/v1/plants/${plantId}/species-suggestion?observation_id=${encodeURIComponent(observationId)}`, { method: "DELETE" }, token);
 }
 
 export function confirmSpecies(

@@ -112,6 +112,7 @@ class ObservationResult(BaseModel):
     observed_at: datetime
     created_at: datetime
     photos: list[PhotoResult]
+    identification: IdentificationResult | None = None
 
 
 class EnvironmentReadingCreate(BaseModel):
@@ -233,6 +234,7 @@ class SpeciesCandidateResult(BaseModel):
 
 
 class IdentificationResult(BaseModel):
+    rejected: bool = False
     observation_id: UUID
     candidates: list[SpeciesCandidateResult] = Field(min_length=1, max_length=5)
     recognized: bool

@@ -79,11 +79,20 @@ export function PlantWorkspace({
         <div className="workspace-main">
           <AssessmentPanel
             assessment={assessment}
-            identification={identification}
+            identification={identification?.rejected ? null : identification}
             speciesConfirmed={history.plant.species_status === "confirmed"}
             confirming={confirming}
             onConfirm={onConfirm}
           />
+          {identification?.rejected && history.plant.species_status !== "confirmed" && (
+            <section className="assessment-panel">
+              <h2>Попробуйте другой ракурс</h2>
+              <p>Снимите лист целиком при дневном свете. Оба снимка останутся в истории.</p>
+              <button type="button" className="button button-mint" onClick={onAddObservation}>
+                <CameraIcon /> Попробовать другое фото
+              </button>
+            </section>
+          )}
           <div className="environment-strip">
             <div><DropletIcon /><span><strong>{latest?.humidity_pct ?? "—"}{latest?.humidity_pct != null && "%"}</strong> влажность</span></div>
             <div><ThermometerIcon /><span><strong>{latest?.temperature_c ?? "—"}{latest?.temperature_c != null && "°"}</strong> температура</span></div>

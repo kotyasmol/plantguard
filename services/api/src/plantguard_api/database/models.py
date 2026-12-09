@@ -133,6 +133,7 @@ class Observation(CreatedAtMixin, Base):
         Uuid(as_uuid=True), ForeignKey("plants.id", ondelete="CASCADE"), nullable=False
     )
     description: Mapped[Optional[str]] = mapped_column(Text)
+    identification: Mapped[Optional[dict]] = mapped_column(JSON)
     humidity_pct: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
     temperature_c: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
     observed_at: Mapped[datetime] = mapped_column(

@@ -28,6 +28,7 @@
 | 2026-12-03 | Добавлены выбор точки на графике и последовательный просмотр совпадающих замеров. | `fix: clarify overlapping reading points` | `ReadingChart.tsx`, `styles.css`, `EnvironmentPanel.test.tsx` |
 | 2026-12-03 | Увеличен шаг между точками графика и добавлены временные подписи под каждой точкой. | `fix: space reading chart points evenly` | `ReadingChart.tsx`, `EnvironmentPanel.test.tsx`, `README.md` |
 | 2026-12-09 | Добавлен отказ от предложенного вида, сохранён ручной выбор при повторном анализе. Оценки локальной модели откалиброваны и проверены на 410 тестовых снимках. | `feat: calibrate species scores and support rejecting suggestions` | `AssessmentPanel.tsx`, `App.tsx`, `api.ts`, `plant_history.py`, `identification.py`, `calibrate_species_identifier.py`, отчёт и тесты |
+| 2026-12-09 | Сохранены варианты вида при повторном открытии карточки, добавлены повторная съёмка после отказа и проверка выбора по второму фото в Chromium. | `feat: resume species review and retry with another photo` | миграция `0009`, `plant_history.py`, `App.tsx`, `PlantWorkspace.tsx`, тесты API и `plant-history.spec.ts` |
 
 ## В планах
 

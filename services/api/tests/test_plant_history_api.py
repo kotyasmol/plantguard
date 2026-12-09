@@ -606,12 +606,20 @@ def test_identification_suggests_species_and_manual_correction_confirms_it(histo
         suggestion = f"/api/v1/plants/{plant_id}/species-suggestion"
         outsider = register(client, "outsider-species@example.com")
         assert client.delete(suggestion, headers=outsider).status_code == 404
-        for _ in range(2):
-            rejected = client.delete(suggestion, headers=headers)
+        history_url = f"/api/v1/plants/{plant_id}/history"
+        original = client.get(history_url, headers=headers).json()["observations"][0]
+        assert original["identification"] == identification.json()
+        assert original["identification"]["rejected"] is False
+        assert client.delete(suggestion, params={"observation_id": str(uuid4())},
+                             headers=headers).status_code == 409
+        for params in ({"observation_id": observation["id"]}, {}):
+            rejected = client.delete(suggestion, headers=headers, params=params)
             assert rejected.status_code == 200
             assert rejected.json()["species_status"] == "unconfirmed"
             assert rejected.json()["species_scientific_name"] is None
             assert rejected.json()["species_common_name"] is None
+        saved = client.get(history_url, headers=headers).json()["observations"][0]
+        assert saved["identification"] == {**identification.json(), "rejected": True}
         corrected = client.patch(
             f"/api/v1/plants/{plant_id}/species",
             json={

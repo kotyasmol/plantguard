@@ -420,7 +420,7 @@ describe("PlantGuard workflow", () => {
         policy_version: "2.0",
         model_version: "test",
       });
-      if (path.endsWith("/species-suggestion") && init?.method === "DELETE") return json(plant);
+      if (path.endsWith(`/species-suggestion?observation_id=${observation.id}`) && init?.method === "DELETE") return json(plant);
       if (path.endsWith("/species") && init?.method === "PATCH") {
         const confirmed = {
           ...plant,
@@ -465,7 +465,8 @@ describe("PlantGuard workflow", () => {
       expect(screen.getByText("Не удалось уверенно определить вид")).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Ни один не подходит" }));
       await waitFor(() => expect(screen.queryByText("Ни один не подходит")).toBeNull());
-      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/plants/${plant.id}/species-suggestion`, expect.objectContaining({ method: "DELETE" }));
+      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/plants/${plant.id}/species-suggestion?observation_id=${observation.id}`, expect.objectContaining({ method: "DELETE" }));
+      expect(screen.getByRole("button", { name: "Попробовать другое фото" })).toBeVisible();
     }
     fireEvent.change(screen.getByLabelText("Комментарий"), { target: { value: "Полив 200 мл" } });
     fireEvent.click(screen.getByRole("button", { name: "Добавить в историю" }));

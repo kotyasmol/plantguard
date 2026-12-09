@@ -36,7 +36,9 @@ Authorization: Bearer <access_token>
 5. `PATCH /api/v1/plants/{plant_id}/species` — подтвердить выбранный вид. Последующие распознавания сохраняют ручной выбор.
    `DELETE /api/v1/plants/{plant_id}/species-suggestion` снимает предложение и возвращает карточку со статусом `unconfirmed`. Повторный отказ допустим. Для чужого растения сервер возвращает `404`, для подтверждённого вида — `409`.
 6. `POST /api/v1/plants/{plant_id}/care-events` — записать действие по уходу.
-7. `GET /api/v1/plants/{plant_id}/history` — получить карточку, снимки, уход и оценки.
+7. `GET /api/v1/plants/{plant_id}/history` — получить карточку, снимки, уход и оценки. Поле `observations[].identification` содержит сохранённый ответ `/identify` и признак `rejected`. Для старых наблюдений и снимков без результата значение равно `null`.
+
+При отклонении вариантов интерфейс передаёт `?observation_id=…` в `DELETE .../species-suggestion`. Если в карточке уже есть более свежее наблюдение, API возвращает `409`.
 
 Фотография в наблюдении отправляется как `multipart/form-data`. Поддерживаются JPEG, PNG и WebP до настроенного лимита; MIME-тип сверяется с фактическим содержимым. `humidity_pct` допускает значения `0..100`, `temperature_c` — `-50..70`.
 

@@ -195,7 +195,7 @@ export function App() {
         if (!active) return;
         setHistory(nextHistory);
         setAssessment(restoredAssessment(nextHistory));
-        setIdentification(null);
+        setIdentification(nextHistory.observations[0]?.identification ?? null);
         setDynamics(null);
         setError(null);
       })
@@ -326,13 +326,17 @@ export function App() {
   }
 
   async function confirm(candidate: SpeciesCandidate | null) {
-    if (!token || !selectedId) return;
+    if (!token || !selectedId || selectedId !== history?.plant.id || !identification) return;
     setConfirming(true);
     try {
-      const plant = candidate ? await confirmSpecies(token, selectedId, candidate) : await rejectSpecies(token, selectedId);
+      const plant = candidate ? await confirmSpecies(token, selectedId, candidate)
+        : await rejectSpecies(token, selectedId, identification.observation_id);
       setPlants((items) => items.map((item) => item.id === plant.id ? plant : item));
       setHistory((current) => current?.plant.id === plant.id ? { ...current, plant } : current);
-      setIdentification((current) => current === identification ? null : current);
+      setIdentification((current) => {
+        if (current !== identification) return current;
+        return candidate ? null : { ...identification, rejected: true };
+      });
       if (candidate) setAssessment((current) => current && current === assessment ? { ...current, requires_species_confirmation: false } : current);
       setError(null);
     } catch (requestError) {

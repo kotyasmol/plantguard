@@ -171,6 +171,7 @@ def observation_result(
         id=observation.id,
         plant_id=observation.plant_id,
         description=observation.description,
+        identification=observation.identification,
         humidity_pct=float(observation.humidity_pct)
         if observation.humidity_pct is not None
         else None,
@@ -452,6 +453,7 @@ def reject_species_suggestion(
     plant_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_session)],
+    observation_id: UUID | None = None,
 ) -> Plant:
     plant = session.scalar(select(Plant).where(
         Plant.id == plant_id, Plant.owner_id == current_user.id,
@@ -460,6 +462,13 @@ def reject_species_suggestion(
         raise HTTPException(404, "Растение не найдено")
     if plant.species_status == "confirmed":
         raise HTTPException(409, "Вид уже подтверждён")
+    latest = session.scalar(select(Observation).where(Observation.plant_id == plant_id)
+                            .order_by(Observation.observed_at.desc(), Observation.id.desc())
+                            .limit(1).with_for_update())
+    if observation_id is not None and (latest is None or latest.id != observation_id):
+        raise HTTPException(409, "Появилось другое наблюдение. Обновите карточку.")
+    if latest is not None and latest.identification:
+        latest.identification = {**latest.identification, "rejected": True}
     plant.species_status = "unconfirmed"
     plant.species_scientific_name = None
     plant.species_common_name = None
@@ -578,7 +587,19 @@ def identify_observation(
                 confidence=candidate.confidence,
             )
         )
-    if outcome.recognized:
+    # Serialize the persisted result with species decisions on the same plant.
+    session.execute(select(Plant.id).where(Plant.id == plant_id).with_for_update())
+    session.refresh(observation, attribute_names=["identification"])
+    result = IdentificationResult(
+        observation_id=observation.id,
+        candidates=candidates,
+        recognized=outcome.recognized,
+        needs_review=not outcome.recognized,
+        model_version=outcome.model_version,
+        rejected=bool((observation.identification or {}).get("rejected")),
+    )
+    observation.identification = result.model_dump(mode="json")
+    if outcome.recognized and not result.rejected:
         top = candidates[0]
         session.execute(update(Plant).where(
             Plant.id == plant.id, Plant.species_status != "confirmed",
@@ -603,13 +624,7 @@ def identify_observation(
         ),
     )
     session.commit()
-    return IdentificationResult(
-        observation_id=observation.id,
-        candidates=candidates,
-        recognized=outcome.recognized,
-        needs_review=not outcome.recognized,
-        model_version=outcome.model_version,
-    )
+    return result
 
 
 @router.post(
@@ -1024,7 +1039,9 @@ def get_plant_history(
     )
     if plant is None:
         raise HTTPException(status_code=404, detail="Растение не найдено")
-    observations = sorted(plant.observations, key=lambda item: item.observed_at, reverse=True)
+    observations = sorted(
+        plant.observations, key=lambda item: (item.observed_at, item.id), reverse=True
+    )
     care_events = sorted(plant.care_events, key=lambda item: item.performed_at, reverse=True)
     assessments = sorted(
         (
