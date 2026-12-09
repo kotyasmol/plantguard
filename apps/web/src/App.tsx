@@ -17,6 +17,7 @@ import {
   SpeciesCandidate,
   assessObservation,
   confirmSpecies,
+  rejectSpecies,
   createCareEvent,
   createObservation,
   createPlant,
@@ -324,17 +325,18 @@ export function App() {
     setPending(false);
   }
 
-  async function confirm(candidate: SpeciesCandidate) {
+  async function confirm(candidate: SpeciesCandidate | null) {
     if (!token || !selectedId) return;
     setConfirming(true);
     try {
-      const plant = await confirmSpecies(token, selectedId, candidate);
+      const plant = candidate ? await confirmSpecies(token, selectedId, candidate) : await rejectSpecies(token, selectedId);
       setPlants((items) => items.map((item) => item.id === plant.id ? plant : item));
-      setHistory((current) => current ? { ...current, plant } : current);
-      setAssessment((current) => current ? { ...current, requires_species_confirmation: false } : current);
+      setHistory((current) => current?.plant.id === plant.id ? { ...current, plant } : current);
+      setIdentification((current) => current === identification ? null : current);
+      if (candidate) setAssessment((current) => current && current === assessment ? { ...current, requires_species_confirmation: false } : current);
       setError(null);
     } catch (requestError) {
-      handleRequestError(requestError, "Не удалось подтвердить вид");
+      handleRequestError(requestError, "Не удалось сохранить выбор вида");
     } finally {
       setConfirming(false);
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -185,10 +186,20 @@ def fit_artifact(
     }
 
 
+def calibrated_scores(scores: dict[str, float], temperature: float) -> dict[str, float]:
+    """Temperature scaling on the nonzero k-NN votes, preserving their ranking."""
+    if temperature == 1 or not scores:
+        return scores
+    weights = {label: score ** (1 / temperature) for label, score in scores.items()}
+    total = sum(weights.values())
+    return {label: weight / total for label, weight in weights.items()}
+
+
 class KnnPlantIdentifier:
     def __init__(self, artifact: dict[str, Any]) -> None:
         if artifact.get("schema_version") != 1:
             raise ValueError("unsupported identification model schema")
+        self.temperature = 1.0
         self.model_version = str(artifact["model_version"])
         self.neighbors = int(artifact["neighbors"])
         self.recognition_threshold = float(artifact["recognition_threshold"])
@@ -208,7 +219,15 @@ class KnnPlantIdentifier:
         resource = files("plantguard_mining").joinpath(
             "models/species-mobilenet-knn-v2.json"
         )
-        return cls(json.loads(resource.read_text(encoding="utf-8")))
+        raw = resource.read_bytes()
+        identifier = cls(json.loads(raw))
+        config = resource.parent.joinpath("species-calibration.json")
+        if config.is_file():
+            calibration = json.loads(config.read_text(encoding="utf-8"))
+            if hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest() == calibration["sha256"]:
+                identifier.temperature = calibration["temperature"]
+                identifier.model_version = calibration["model_version"]
+        return identifier
 
     def scores_for_features(self, features: list[float]) -> dict[str, float]:
         if len(features) != len(self.means):
@@ -231,7 +250,8 @@ class KnnPlantIdentifier:
         return {label: score / total for label, score in votes.items()}
 
     def identify_path(self, path: Path) -> IdentificationOutcome:
-        scores = self.scores_for_features(image_features(path))
+        raw = self.scores_for_features(image_features(path))
+        scores = calibrated_scores(raw, self.temperature)
         supported = sorted(
             (
                 IdentificationCandidate(
@@ -245,7 +265,7 @@ class KnnPlantIdentifier:
             reverse=True,
         )
         top_label, top_score = max(
-            scores.items(), key=lambda item: item[1], default=("unknown", 0.0)
+            raw.items(), key=lambda item: item[1], default=("unknown", 0.0)
         )
         recognized = top_label in SPECIES_CATALOG and top_score >= self.recognition_threshold
         return IdentificationOutcome(

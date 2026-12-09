@@ -447,6 +447,27 @@ def confirm_plant_species(
     return plant
 
 
+@router.delete("/{plant_id}/species-suggestion", response_model=PlantResult)
+def reject_species_suggestion(
+    plant_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Plant:
+    plant = session.scalar(select(Plant).where(
+        Plant.id == plant_id, Plant.owner_id == current_user.id,
+    ).with_for_update())
+    if plant is None:
+        raise HTTPException(404, "Растение не найдено")
+    if plant.species_status == "confirmed":
+        raise HTTPException(409, "Вид уже подтверждён")
+    plant.species_status = "unconfirmed"
+    plant.species_scientific_name = None
+    plant.species_common_name = None
+    session.commit()
+    session.refresh(plant)
+    return plant
+
+
 @router.post(
     "/{plant_id}/observations",
     response_model=ObservationResult,
@@ -559,9 +580,10 @@ def identify_observation(
         )
     if outcome.recognized:
         top = candidates[0]
-        plant.species_scientific_name = top.scientific_name
-        plant.species_common_name = top.common_name
-        plant.species_status = "suggested"
+        session.execute(update(Plant).where(
+            Plant.id == plant.id, Plant.species_status != "confirmed",
+        ).values(species_scientific_name=top.scientific_name, species_common_name=top.common_name,
+                 species_status="suggested"))
     enqueue_event(
         session,
         topic="plant.identification-results.v1",

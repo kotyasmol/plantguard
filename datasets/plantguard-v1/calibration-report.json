@@ -1,0 +1,44 @@
+{
+  "base_model": "species-mobilenet-knn-2.0",
+  "model_version": "species-mobilenet-knn-2.0-cal1",
+  "recognition_threshold_raw": 0.2,
+  "selection": "minimum validation Brier score",
+  "sha256": "12bf93df3872b4c172d01b2a7302c54883297d3194f2cb8cd8043e1453d4f627",
+  "temperature": 0.51,
+  "test": {
+    "after": {
+      "accuracy": 0.6659,
+      "macro_f1": 0.6844,
+      "multiclass_brier": 0.4932,
+      "samples": 410,
+      "top_label_ece_10_bins": 0.0608,
+      "unknown_recall": 0.72
+    },
+    "before": {
+      "accuracy": 0.6659,
+      "macro_f1": 0.6844,
+      "multiclass_brier": 0.512,
+      "samples": 410,
+      "top_label_ece_10_bins": 0.1113,
+      "unknown_recall": 0.72
+    }
+  },
+  "validation": {
+    "after": {
+      "accuracy": 0.6923,
+      "macro_f1": 0.7084,
+      "multiclass_brier": 0.4269,
+      "samples": 117,
+      "top_label_ece_10_bins": 0.0817,
+      "unknown_recall": 0.5714
+    },
+    "before": {
+      "accuracy": 0.6923,
+      "macro_f1": 0.7084,
+      "multiclass_brier": 0.4661,
+      "samples": 117,
+      "top_label_ece_10_bins": 0.1288,
+      "unknown_recall": 0.5714
+    }
+  }
+}

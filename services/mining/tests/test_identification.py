@@ -5,6 +5,7 @@ from PIL import Image
 from plantguard_mining.identification import (
     SPECIES_CATALOG,
     KnnPlantIdentifier,
+    calibrated_scores,
     extract_mobilenet_features,
     fit_artifact,
 )
@@ -63,6 +64,21 @@ def test_unknown_image_is_not_forced_into_supported_species(tmp_path: Path, monk
 
     assert outcome.recognized is False
     assert len(outcome.candidates) == 5
+
+
+def test_packaged_calibration_preserves_raw_recognition_decision(monkeypatch, tmp_path):
+    identifier = KnnPlantIdentifier.load_default()
+    assert identifier.model_version.endswith("-cal1")
+    raw = {"ficus_elastica": 0.55, "unknown": 0.45}
+    identifier.recognition_threshold = 0.58
+    monkeypatch.setattr("plantguard_mining.identification.image_features", lambda _: [])
+    monkeypatch.setattr(identifier, "scores_for_features", lambda _: raw)
+    scores = calibrated_scores(raw, identifier.temperature)
+    assert sum(scores.values()) == pytest.approx(1)
+    outcome = identifier.identify_path(tmp_path)
+    assert outcome.candidates[0].confidence == pytest.approx(scores["ficus_elastica"], abs=0.0001)
+    assert outcome.candidates[0].confidence > identifier.recognition_threshold
+    assert not outcome.recognized
 
 
 def test_catalog_includes_requested_houseplants():

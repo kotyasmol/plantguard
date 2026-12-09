@@ -27,6 +27,7 @@
 | 2026-12-02 | Добавлены исправление замеров, история версий и отображение исходного значения в уведомлениях. | `feat: correct environment readings with version history` | `ReadingEditor.tsx`, `ReadingHistory.tsx`, `alerts.py`, `plant_history.py`, миграция `0008`, тесты API, Vitest и Chromium |
 | 2026-12-03 | Добавлены выбор точки на графике и последовательный просмотр совпадающих замеров. | `fix: clarify overlapping reading points` | `ReadingChart.tsx`, `styles.css`, `EnvironmentPanel.test.tsx` |
 | 2026-12-03 | Увеличен шаг между точками графика и добавлены временные подписи под каждой точкой. | `fix: space reading chart points evenly` | `ReadingChart.tsx`, `EnvironmentPanel.test.tsx`, `README.md` |
+| 2026-12-09 | Добавлен отказ от предложенного вида, сохранён ручной выбор при повторном анализе. Оценки локальной модели откалиброваны и проверены на 410 тестовых снимках. | `feat: calibrate species scores and support rejecting suggestions` | `AssessmentPanel.tsx`, `App.tsx`, `api.ts`, `plant_history.py`, `identification.py`, `calibrate_species_identifier.py`, отчёт и тесты |
 
 ## В планах
 

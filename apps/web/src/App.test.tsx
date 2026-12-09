@@ -356,7 +356,7 @@ describe("PlantGuard workflow", () => {
     );
   });
 
-  it("creates an observation and shows the grounded assessment", async () => {
+  it.each([true, false])("saves the observation and resolves suggestions (confirm=%s)", async (accept) => {
     localStorage.setItem("plantguard_access_token", "secret-token");
     let history: PlantHistory = emptyHistory;
     const observation = {
@@ -400,8 +400,8 @@ describe("PlantGuard workflow", () => {
           common_name: "Эпипремнум золотистый",
           confidence: .06,
         }],
-        recognized: true,
-        needs_review: false,
+        recognized: accept,
+        needs_review: !accept,
         model_version: "test",
       });
       if (path.endsWith("/assess")) return json({
@@ -420,6 +420,7 @@ describe("PlantGuard workflow", () => {
         policy_version: "2.0",
         model_version: "test",
       });
+      if (path.endsWith("/species-suggestion") && init?.method === "DELETE") return json(plant);
       if (path.endsWith("/species") && init?.method === "PATCH") {
         const confirmed = {
           ...plant,
@@ -456,8 +457,16 @@ describe("PlantGuard workflow", () => {
     expect(screen.getAllByRole("button", { name: "Это оно" })).toHaveLength(2);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Это оно" })[0]);
-    expect(await screen.findByText("подтверждён")).toBeVisible();
+    expect(screen.queryByText("91%")).toBeNull();
+    if (accept) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Это оно" })[0]);
+      expect(await screen.findByText("подтверждён")).toBeVisible();
+    } else {
+      expect(screen.getByText("Не удалось уверенно определить вид")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Ни один не подходит" }));
+      await waitFor(() => expect(screen.queryByText("Ни один не подходит")).toBeNull());
+      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/plants/${plant.id}/species-suggestion`, expect.objectContaining({ method: "DELETE" }));
+    }
     fireEvent.change(screen.getByLabelText("Комментарий"), { target: { value: "Полив 200 мл" } });
     fireEvent.click(screen.getByRole("button", { name: "Добавить в историю" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(

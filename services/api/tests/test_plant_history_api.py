@@ -603,6 +603,15 @@ def test_identification_suggests_species_and_manual_correction_confirms_it(histo
             headers=headers,
         )
         suggested = client.get(f"/api/v1/plants/{plant_id}", headers=headers)
+        suggestion = f"/api/v1/plants/{plant_id}/species-suggestion"
+        outsider = register(client, "outsider-species@example.com")
+        assert client.delete(suggestion, headers=outsider).status_code == 404
+        for _ in range(2):
+            rejected = client.delete(suggestion, headers=headers)
+            assert rejected.status_code == 200
+            assert rejected.json()["species_status"] == "unconfirmed"
+            assert rejected.json()["species_scientific_name"] is None
+            assert rejected.json()["species_common_name"] is None
         corrected = client.patch(
             f"/api/v1/plants/{plant_id}/species",
             json={
@@ -611,6 +620,13 @@ def test_identification_suggests_species_and_manual_correction_confirms_it(histo
             },
             headers=headers,
         )
+
+        assert client.delete(suggestion, headers=headers).status_code == 409
+        assert client.post(
+            f"/api/v1/plants/{plant_id}/observations/{observation['id']}/identify", headers=headers
+        ).status_code == 200
+        stored = client.get(f"/api/v1/plants/{plant_id}", headers=headers).json()
+        assert stored["species_scientific_name"] == "Epipremnum aureum"
 
     assert identification.status_code == 200
     assert identification.json()["recognized"] is True
@@ -625,7 +641,7 @@ def test_identification_suggests_species_and_manual_correction_confirms_it(histo
                 OutboxEvent.topic == "plant.identification-results.v1"
             )
         ).all()
-    assert len(identification_events) == 1
+    assert len(identification_events) == 2
     assert len(identification_events[0].payload["candidates"]) == 3
 
 

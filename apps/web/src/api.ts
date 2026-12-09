@@ -300,6 +300,10 @@ export function assessObservation(
   );
 }
 
+export function rejectSpecies(token: string, plantId: string): Promise<Plant> {
+  return request(`/api/v1/plants/${plantId}/species-suggestion`, { method: "DELETE" }, token);
+}
+
 export function confirmSpecies(
   token: string,
   plantId: string,
