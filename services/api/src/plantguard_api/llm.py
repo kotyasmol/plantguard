@@ -47,9 +47,14 @@ class CompatibleExplanationPlanner:
         )
         with urlopen(request, timeout=self._timeout) as response:  # noqa: S310
             payload = json.loads(response.read())
-        content = payload["choices"][0]["message"]["content"]
+        choices = payload.get("choices") if isinstance(payload, dict) else None
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ValueError("missing explanation choices")
+        content = choices[0]["message"]["content"]
         plan = json.loads(content)
-        if set(plan) != {"summary_code", "evidence_codes", "recommended_actions"}:
+        if not isinstance(plan, dict) or set(plan) != {
+            "summary_code", "evidence_codes", "recommended_actions",
+        }:
             raise ValueError("unexpected explanation plan fields")
         return ExplanationPlan(
             summary_code=str(plan["summary_code"]),

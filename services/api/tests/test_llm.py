@@ -2,7 +2,7 @@ import json
 
 import pytest
 from plantguard_api.llm import CompatibleExplanationPlanner
-from plantguard_mining.explanations import ExplanationContext
+from plantguard_mining.explanations import ExplanationContext, GroundedExplanationGenerator
 
 
 class FakeResponse:
@@ -25,6 +25,18 @@ def context() -> ExplanationContext:
         evidence_codes=("leaf-yellowing",),
         recommended_actions=("Проверить влажность грунта",),
     )
+
+
+def test_empty_choices_preserve_local_explanation(monkeypatch):
+    monkeypatch.setattr(
+        "plantguard_api.llm.urlopen", lambda *_args, **_kwargs: FakeResponse({"choices": []})
+    )
+    planner = CompatibleExplanationPlanner(
+        base_url="https://llm.example/v1", api_key="secret", model="test-model", timeout=3,
+    )
+    explanation = GroundedExplanationGenerator(planner).explain(context())
+    assert explanation.source == "deterministic-fallback"
+    assert "пожелтение" in explanation.text
 
 
 def test_compatible_planner_sends_grounded_context_and_parses_plan(monkeypatch):
