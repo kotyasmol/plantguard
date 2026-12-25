@@ -125,11 +125,7 @@ def evaluate(signals: AssessmentSignals) -> Assessment:
         risk = RiskLevel.HIGH if len(accepted_findings) >= 2 else RiskLevel.MODERATE
     elif extreme_environment or accepted_findings:
         risk = RiskLevel.MODERATE
-    elif (
-        signals.species_confirmed
-        and signals.image_analyzable
-        and signals.text_analyzable
-    ):
+    elif signals.image_analyzable and not requires_species_confirmation:
         risk = RiskLevel.LOW
     else:
         risk = RiskLevel.UNDETERMINED

@@ -14,7 +14,7 @@ SUMMARY_BY_RISK = {
 }
 
 SUMMARY_TEXT = {
-    "insufficient_data": "Пока недостаточно данных для уверенной оценки состояния.",
+    "insufficient_data": "Данных пока недостаточно.",
     "stable": "По доступным данным выраженные признаки ухудшения не обнаружены.",
     "attention": "Есть признаки, которым стоит уделить внимание.",
     "urgent_attention": "Обнаружено сочетание признаков, требующее скорой проверки условий.",
@@ -79,6 +79,9 @@ def render_explanation(context: ExplanationContext, plan: ExplanationPlan) -> st
     if facts:
         sentences.append("Основание: " + "; ".join(facts) + ".")
     missing = [MISSING_TEXT[code] for code in context.missing_inputs if code in MISSING_TEXT]
+    if (not facts and context.risk_level == "unknown"
+            and "analyzable_photo" not in context.missing_inputs):
+        sentences.append("На фото явных признаков повреждения не обнаружено.")
     if context.conflicting_evidence:
         missing.append("фото и описание дают разные сигналы")
     if missing:

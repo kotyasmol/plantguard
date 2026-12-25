@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from PIL import Image, ImageFilter
 
 from .policy import Evidence
 
-MODEL_VERSION = "visual-rules-1.0"
+MODEL_VERSION = "visual-rules-1.1"
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class VisualAnalysisOutcome:
 def _internal_gap_ratio(mask: list[bool], width: int, height: int) -> float:
     visited: set[int] = set()
     internal_gap_pixels = 0
+    gap_count = 0
     for start, is_plant in enumerate(mask):
         if is_plant or start in visited:
             continue
@@ -44,8 +46,11 @@ def _internal_gap_ratio(mask: list[bool], width: int, height: int) -> float:
                     continue
                 visited.add(neighbor)
                 stack.append(neighbor)
-        if not touches_border and component_size >= 9:
+        if not touches_border and 20 <= component_size <= len(mask) * 0.045:
+            gap_count += 1
             internal_gap_pixels += component_size
+    if gap_count < 3:
+        return 0.0
     return internal_gap_pixels / max(1, sum(mask) + internal_gap_pixels)
 
 
@@ -68,53 +73,56 @@ class VisualConditionBaseline:
             return VisualAnalysisOutcome(findings=(), analyzable=False)
 
         yellow_pixels = sum(
-            is_plant and 24 <= hue <= 55 and saturation >= 55 and value >= 65
+            is_plant and 24 <= hue <= 47 and saturation >= 65 and value >= 100
             for is_plant, (hue, saturation, value) in zip(plant_mask, hsv_pixels)
         )
-        dark_pixels = sum(
-            is_plant and value < 72
-            for is_plant, (_, _, value) in zip(plant_mask, hsv_pixels)
-        )
         yellow_ratio = yellow_pixels / plant_pixels
-        dark_ratio = dark_pixels / plant_pixels
 
-        edges = image.convert("L").filter(ImageFilter.FIND_EDGES)
-        edge_values = list(edges.getdata())
+        # A shadow has low brightness too. Look for compact dark regions surrounded
+        # by lighter foliage, and brown discolouration near the plant.
+        hue, saturation, value = np.asarray(hsv).transpose(2, 0, 1)
+        foliage = np.asarray(plant_mask).reshape(value.shape)
+        radius = max(4, round(min(image.size) * 0.14))
+        bright = foliage & (value >= 100)
+        enclosed = (np.roll(bright, radius, 0) & np.roll(bright, -radius, 0)
+                    & np.roll(bright, radius, 1) & np.roll(bright, -radius, 1))
+        enclosed[:radius] = enclosed[-radius:] = False
+        enclosed[:, :radius] = enclosed[:, -radius:] = False
+        dark = foliage & (value < 72) & (hue >= 45) & enclosed
+        brown = (hue >= 3) & (hue <= 24) & (saturation >= 50) & (value < 165) & (value >= 28)
+        nearby = Image.fromarray(foliage).convert("L").filter(ImageFilter.MaxFilter(15))
+        brown &= (np.asarray(nearby) > 0) & enclosed
+        dark_ratio = float(dark.sum() + brown.sum()) / plant_pixels
+
+        # Only count repeated bright openings. Shadows, soil and red shoots
+        # between overlapping leaves do not constitute missing tissue.
         width, height = image.size
-        internal_edges = 0
-        internal_plant = 0
-        for index, (edge, is_plant) in enumerate(zip(edge_values, plant_mask)):
-            x = index % width
-            y = index // width
-            if 3 <= x < width - 3 and 3 <= y < height - 3 and is_plant:
-                internal_plant += 1
-                internal_edges += edge >= 75
-        edge_ratio = internal_edges / max(1, internal_plant)
-        gap_ratio = _internal_gap_ratio(plant_mask, width, height)
-
+        intact = [leaf or value < 238 or saturation > 20
+                  for leaf, (_, saturation, value) in zip(plant_mask, hsv_pixels)]
+        gap_ratio = _internal_gap_ratio(intact, width, height)
         findings = []
-        if yellow_ratio >= 0.12:
+        if yellow_ratio >= 0.07:
             findings.append(
                 Evidence(
                     code="leaf-yellowing",
-                    confidence=min(0.99, 0.55 + yellow_ratio),
-                    source="image:visual-rules-1.0",
+                    confidence=min(0.99, 0.59 + yellow_ratio),
+                    source=f"image:{MODEL_VERSION}",
                 )
             )
-        if dark_ratio >= 0.05:
+        if dark_ratio >= 0.02:
             findings.append(
                 Evidence(
                     code="leaf-dark-spots",
-                    confidence=min(0.99, 0.55 + dark_ratio * 2),
-                    source="image:visual-rules-1.0",
+                    confidence=min(0.99, 0.61 + dark_ratio * 2),
+                    source=f"image:{MODEL_VERSION}",
                 )
             )
-        if edge_ratio >= 0.08 or gap_ratio >= 0.005:
+        if gap_ratio >= 0.005:
             findings.append(
                 Evidence(
                     code="leaf-tissue-damage",
-                    confidence=min(0.95, 0.55 + max(edge_ratio * 4, gap_ratio * 6)),
-                    source="image:visual-rules-1.0",
+                    confidence=min(0.95, 0.55 + gap_ratio * 6),
+                    source=f"image:{MODEL_VERSION}",
                 )
             )
         return VisualAnalysisOutcome(

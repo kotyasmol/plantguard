@@ -38,3 +38,16 @@ def test_low_plant_coverage_is_not_analyzable(tmp_path: Path):
 
     assert result.analyzable is False
     assert result.findings == ()
+
+
+def test_overlapping_leaves_and_shadows_are_not_damage(tmp_path):
+    path = save(tmp_path / "shadow.png", (210, 210, 210))
+    image = Image.open(path)
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((4, 10, 106, 80), fill=(37, 125, 45))
+    draw.ellipse((34, 43, 122, 118), fill=(18, 60, 25))
+    draw.line((34, 43, 100, 105), fill=(210, 230, 160), width=2)
+    image.save(path)
+    result = VisualConditionBaseline().analyze_path(path)
+    assert result.analyzable
+    assert not result.findings

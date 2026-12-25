@@ -76,7 +76,7 @@ def main() -> None:
         }
     report = {
         "schema_version": 1,
-        "model_version": "visual-rules-1.0",
+        "model_version": "visual-rules-1.1",
         "benchmark": "synthetic-regression-only",
         "case_count": 12,
         "metrics": metrics,
