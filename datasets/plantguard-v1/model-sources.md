@@ -3,7 +3,7 @@
 ## MobileNetV2
 
 - источник: [ONNX Model Zoo — MobileNetV2-7](https://github.com/onnx/models/blob/main/validated/vision/classification/mobilenet/model/mobilenetv2-7.onnx);
-- назначение: извлечение transfer-признаков изображения перед локальным k-NN;
+- назначение: извлечение transfer-признаков изображения для PlantGuard MLP и базового k-NN;
 - лицензия: Apache License 2.0;
 - размер исходного файла: около 13,5 МБ;
 - SHA-256: `c1c513582d56afceff8516c73804e484c81c6a830712ab6d682253f4a3cd042f`.

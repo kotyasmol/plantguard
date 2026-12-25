@@ -34,6 +34,8 @@ make dataset-audit
 
 ## Baseline распознавания
 
+Для обучения локальной нейросети выполните `make train-neural-head`. Код, разбиение, условия отказа и сравнение с k-NN разобраны [в описании модели](../../docs/plant-identification.md). [Отчёт MLP](neural-report.json) включает метрики по классам и контрольную сумму весов.
+
 Команда `make train-species-model` скачивает изображения в игнорируемый каталог `.data`, извлекает transfer-признаки компактной MobileNetV2, обучает k-NN, подбирает порог отказа только на validation-части и один раз оценивает модель на test-части. Артефакт включается в Python-пакет, а измерения сохраняются в `identification-report.json`.
 
 MobileNetV2 получена из официального ONNX Model Zoo и распространяется по Apache License 2.0. Исходный файл `mobilenetv2-7.onnx`, описание предобработки и контрольная сумма зафиксированы в [model-sources.md](model-sources.md).
