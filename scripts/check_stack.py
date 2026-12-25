@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -12,6 +13,10 @@ from collections.abc import Callable
 from uuid import uuid4
 
 TIMEOUT_SECONDS = 90
+INTERNAL = "--internal" in sys.argv
+API_URL = "http://api:8000" if INTERNAL else "http://localhost:8000"
+WEB_URL = API_URL if INTERNAL else "http://localhost:5173"
+KSQL_URL = "http://ksqldb:8088" if INTERNAL else "http://localhost:8088"
 EXPECTED_STREAMS = {
     "PLANT_OBSERVATIONS",
     "ENVIRONMENT_READINGS",
@@ -20,9 +25,11 @@ EXPECTED_STREAMS = {
     "PLANT_OBSERVATIONS_BY_PLANT",
     "ENVIRONMENT_READINGS_BY_PLANT",
     "OBSERVATION_CONTEXT",
-    "ENVIRONMENT_ALERTS",
+    "ENVIRONMENT_WITH_LIMITS",
+    "ENVIRONMENT_RANGE_ALERTS",
 }
 EXPECTED_TABLES = {
+    "PLANT_ENVIRONMENT_LIMITS",
     "LATEST_ENVIRONMENT",
     "ENVIRONMENT_SIX_HOUR_SUMMARY",
     "ENVIRONMENT_READING_OCCURRENCES",
@@ -63,13 +70,13 @@ def wait_for(name: str, check: Callable[[], None]) -> None:
 
 
 def check_api() -> None:
-    payload = json.loads(request("http://localhost:8000/health"))
+    payload = json.loads(request(f"{API_URL}/health"))
     if payload.get("status") != "ok":
         raise RuntimeError(f"unexpected API health response: {payload}")
 
 
 def check_web() -> None:
-    page = request("http://localhost:5173/").decode()
+    page = request(f"{WEB_URL}/").decode()
     if "<title>PlantGuard</title>" not in page:
         raise RuntimeError("web page does not contain the PlantGuard title")
 
@@ -87,7 +94,7 @@ def check_photo_storage() -> None:
     )
     upload = json.loads(
         request(
-            "http://localhost:8000/api/v1/photos",
+            f"{API_URL}/api/v1/photos",
             data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
             expected_status=201,
@@ -110,7 +117,7 @@ def ksql(command: str) -> list[dict[str, object]]:
     payload = json.dumps({"ksql": command, "streamsProperties": {}}).encode()
     result = json.loads(
         request(
-            "http://localhost:8088/ksql",
+            f"{KSQL_URL}/ksql",
             data=payload,
             headers={"Content-Type": "application/vnd.ksql.v1+json"},
         )
@@ -137,7 +144,7 @@ def ksql_object_names(command: str, field: str) -> set[str]:
 
 
 def check_ksqldb() -> None:
-    info = json.loads(request("http://localhost:8088/info"))
+    info = json.loads(request(f"{KSQL_URL}/info"))
     status = info.get("KsqlServerInfo", {}).get("serverStatus")
     if status != "RUNNING":
         raise RuntimeError(f"unexpected ksqlDB status: {status}")

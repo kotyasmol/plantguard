@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Application API for PlantGuard"
 requires-python = ">=3.9"
 dependencies = [
+    "eval-type-backport==0.4.0; python_version < '3.10'",
     "alembic==1.16.5",
     "fastapi==0.115.12",
     "httpx==0.28.1",
