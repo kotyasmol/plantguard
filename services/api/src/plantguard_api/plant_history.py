@@ -66,6 +66,7 @@ from .photo_links import PhotoLinkSigner
 from .photo_storage import PhotoStorage
 from .photo_validation import PhotoValidationError, validate_photo_upload
 from .schemas import (
+    AssessmentDetails,
     CareEventCreate,
     CareEventResult,
     CareIntervals,
@@ -862,19 +863,14 @@ def assess_observation(
                     previous_visual.findings, visual.findings
                 ).trend.value
 
-    environment_alerts = []
+    limits = (
+        EnvironmentLimits.model_validate(plant.environment_limits)
+        if plant.environment_limits else DEFAULT_LIMITS
+    )
     humidity = float(observation.humidity_pct) if observation.humidity_pct is not None else None
     temperature = (
         float(observation.temperature_c) if observation.temperature_c is not None else None
     )
-    if humidity is not None and humidity < 20:
-        environment_alerts.append("humidity_too_low")
-    elif humidity is not None and humidity > 85:
-        environment_alerts.append("humidity_too_high")
-    if temperature is not None and temperature < 10:
-        environment_alerts.append("temperature_too_low")
-    elif temperature is not None and temperature > 35:
-        environment_alerts.append("temperature_too_high")
 
     decision = evaluate(
         AssessmentSignals(
@@ -888,7 +884,7 @@ def assess_observation(
             temperature_c=temperature,
             photos_comparable=photos_comparable,
             dynamics_trend=dynamics_trend,
-            environment_alerts=environment_alerts,
+            **limits.model_dump(),
         )
     )
     risk_level = {
@@ -924,6 +920,15 @@ def assess_observation(
     identified_scientific_name = (
         candidate_names(top_candidate)[0] if top_candidate is not None else None
     )
+    details = AssessmentDetails(
+        evidence=[
+            DecisionEvidenceResult(code=item.code, confidence=item.confidence, source=item.source)
+            for item in decision.evidence
+        ],
+        recommended_actions=list(decision.recommended_actions),
+        explanation_source=explanation.source,
+        policy_version=decision.policy_version,
+    )
     record = AssessmentRecord(
         observation_id=observation.id,
         status=assessment_status,
@@ -937,6 +942,7 @@ def assess_observation(
         ),
         risk_level=risk_level,
         explanation=explanation.text,
+        decision_details=details.model_dump(),
         model_version=model_version,
     )
     session.add(record)
@@ -971,18 +977,8 @@ def assess_observation(
         requires_more_data=decision.requires_more_data,
         conflicting_evidence=decision.conflicting_evidence,
         missing_inputs=list(decision.missing_inputs),
-        evidence=[
-            DecisionEvidenceResult(
-                code=item.code,
-                confidence=item.confidence,
-                source=item.source,
-            )
-            for item in decision.evidence
-        ],
-        recommended_actions=list(decision.recommended_actions),
         explanation=explanation.text,
-        explanation_source=explanation.source,
-        policy_version=decision.policy_version,
+        **details.model_dump(),
         model_version=model_version,
     )
 

@@ -112,7 +112,7 @@ class ObservationResult(BaseModel):
     observed_at: datetime
     created_at: datetime
     photos: list[PhotoResult]
-    identification: IdentificationResult | None = None
+    identification: Optional[IdentificationResult] = None
 
 
 class EnvironmentReadingCreate(BaseModel):
@@ -203,6 +203,19 @@ class CareEventResult(BaseModel):
     created_at: datetime
 
 
+class DecisionEvidenceResult(BaseModel):
+    code: str
+    confidence: float = Field(ge=0, le=1)
+    source: str
+
+
+class AssessmentDetails(BaseModel):
+    evidence: list[DecisionEvidenceResult]
+    recommended_actions: list[str]
+    explanation_source: str
+    policy_version: str
+
+
 class StoredAssessmentResult(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -215,6 +228,7 @@ class StoredAssessmentResult(BaseModel):
     finding_confidence: Optional[float]
     risk_level: str
     explanation: Optional[str]
+    decision_details: Optional[AssessmentDetails] = None
     model_version: Optional[str]
     created_at: datetime
 
@@ -297,13 +311,7 @@ class ObservationDynamicsResult(BaseModel):
     care_events: list[CareEventResult]
 
 
-class DecisionEvidenceResult(BaseModel):
-    code: str
-    confidence: float = Field(ge=0, le=1)
-    source: str
-
-
-class DecisionAssessmentResult(BaseModel):
+class DecisionAssessmentResult(AssessmentDetails):
     assessment_id: UUID
     observation_id: UUID
     status: str
@@ -312,11 +320,7 @@ class DecisionAssessmentResult(BaseModel):
     requires_more_data: bool
     conflicting_evidence: bool
     missing_inputs: list[str]
-    evidence: list[DecisionEvidenceResult]
-    recommended_actions: list[str]
     explanation: str
-    explanation_source: str
-    policy_version: str
     model_version: str
 
 

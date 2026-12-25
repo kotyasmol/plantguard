@@ -43,6 +43,10 @@ class AssessmentSignals:
     photos_comparable: bool | None = None
     dynamics_trend: str | None = None
     environment_alerts: Sequence[str] = ()
+    humidity_min: float = 20
+    humidity_max: float = 85
+    temperature_min: float = 10
+    temperature_max: float = 35
 
 
 @dataclass(frozen=True)
@@ -86,13 +90,17 @@ def evaluate(signals: AssessmentSignals) -> Assessment:
         if item.confidence >= FINDING_THRESHOLD
     )
 
-    extreme_environment = bool(signals.environment_alerts) or (
-        signals.humidity_pct is not None
-        and (signals.humidity_pct < 20 or signals.humidity_pct > 85)
-    ) or (
-        signals.temperature_c is not None
-        and (signals.temperature_c < 10 or signals.temperature_c > 35)
+    humidity_low = signals.humidity_pct is not None and signals.humidity_pct < signals.humidity_min
+    humidity_high = signals.humidity_pct is not None and signals.humidity_pct > signals.humidity_max
+    temperature_low = (
+        signals.temperature_c is not None and signals.temperature_c < signals.temperature_min
     )
+    temperature_high = (
+        signals.temperature_c is not None and signals.temperature_c > signals.temperature_max
+    )
+    extreme_environment = any((
+        signals.environment_alerts, humidity_low, humidity_high, temperature_low, temperature_high,
+    ))
 
     visual_codes = {
         item.code
@@ -139,10 +147,14 @@ def evaluate(signals: AssessmentSignals) -> Assessment:
         missing_inputs.append("symptom_description")
     if signals.photos_comparable is False:
         actions.append("Повторить фотографию при сопоставимом ракурсе и освещении")
-    if signals.humidity_pct is not None and signals.humidity_pct > 85:
+    if humidity_high or "humidity_too_high" in signals.environment_alerts:
         actions.append("Проверить влажность субстрата и состояние дренажа")
-    if signals.humidity_pct is not None and signals.humidity_pct < 20:
+    if humidity_low or "humidity_too_low" in signals.environment_alerts:
         actions.append("Проверить, требуется ли растению полив")
+    if temperature_low or temperature_high or any(
+        code.startswith("temperature_") for code in signals.environment_alerts
+    ):
+        actions.append("Сверить температуру у растения с заданным диапазоном")
     if "leaf-yellowing" in visual_codes | text_codes:
         actions.append("Проверить влажность субстрата, дренаж и нижнюю сторону листа")
     if "leaf-dark-spots" in visual_codes | text_codes:

@@ -150,6 +150,13 @@ def main() -> None:
     assert_cascade_delete(engine)
     print("[ok] migration upgrade and constraints")
 
+    details = next(c for c in inspect(engine).get_columns("assessments")
+                   if c["name"] == "decision_details")
+    if not details["nullable"]:
+        raise AssertionError("older assessments must support missing decision details")
+    command.downgrade(config, "0009_observation_identification")
+    if "decision_details" in {c["name"] for c in inspect(engine).get_columns("assessments")}:
+        raise AssertionError("migration 0010 did not remove decision details")
     identification = next(c for c in inspect(engine).get_columns("observations")
                           if c["name"] == "identification")
     if not identification["nullable"]:

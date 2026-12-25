@@ -873,7 +873,10 @@ def test_dynamics_returns_changes_and_intervening_care_events(history_client):
     assert [event["action_type"] for event in payload["care_events"]] == ["moved"]
 
 
-def test_decision_support_combines_signals_and_persists_assessment(history_client):
+@pytest.mark.parametrize(("minimum", "expected_risk"), [(20, "medium"), (60, "high")])
+def test_decision_support_combines_signals_and_persists_assessment(
+    history_client, minimum, expected_risk,
+):
     class DecisionIdentifier:
         def identify(self, _image):
             return IdentificationOutcome(
@@ -918,6 +921,15 @@ def test_decision_support_combines_signals_and_persists_assessment(history_clien
         plant_id = client.post(
             "/api/v1/plants", json={"nickname": "СППР"}, headers=headers
         ).json()["id"]
+        limits = client.put(
+            f"/api/v1/plants/{plant_id}/environment-limits",
+            json={
+                "humidity_min": minimum, "humidity_max": 85,
+                "temperature_min": 10, "temperature_max": 35,
+            },
+            headers=headers,
+        )
+        assert limits.status_code == 200
         client.patch(
             f"/api/v1/plants/{plant_id}/species",
             json={
@@ -937,11 +949,15 @@ def test_decision_support_combines_signals_and_persists_assessment(history_clien
             f"/api/v1/plants/{plant_id}/observations/{observation_id}/assess",
             headers=headers,
         )
+        history = client.get(f"/api/v1/plants/{plant_id}/history", headers=headers).json()
 
     assert response.status_code == 201
     payload = response.json()
     assert payload["status"] == "succeeded"
-    assert payload["risk_level"] == "medium"
+    assert payload["risk_level"] == expected_risk
+    details = history["assessments"][0]["decision_details"]
+    for field in ("evidence", "recommended_actions", "explanation_source", "policy_version"):
+        assert details[field] == payload[field]
     assert payload["requires_more_data"] is False
     assert {item["source"] for item in payload["evidence"]} == {
         "image:test",
@@ -957,6 +973,6 @@ def test_decision_support_combines_signals_and_persists_assessment(history_clien
             )
         ).all()
     assert assessment is not None
-    assert assessment.risk_level == "medium"
+    assert assessment.risk_level == expected_risk
     assert "не диагноз" in assessment.explanation
     assert len(events) == 1

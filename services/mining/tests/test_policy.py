@@ -8,6 +8,24 @@ from plantguard_mining import (
 )
 
 
+def test_custom_ranges_include_boundary_and_can_relax_defaults():
+    signals = AssessmentSignals(
+        identification=[], visual_findings=[], text_findings=[], species_confirmed=True,
+        image_analyzable=True, text_analyzable=True, humidity_pct=15, humidity_min=15,
+        temperature_c=36, temperature_max=36,
+    )
+    assert evaluate(signals).risk is RiskLevel.LOW
+
+
+def test_temperature_alone_gives_an_action():
+    decision = evaluate(AssessmentSignals(
+        identification=[], visual_findings=[], text_findings=[], species_confirmed=True,
+        image_analyzable=True, text_analyzable=True, temperature_c=24, temperature_max=23,
+    ))
+    assert decision.risk is RiskLevel.MODERATE
+    assert "температуру" in decision.recommended_actions[0]
+
+
 def test_low_identification_confidence_requires_confirmation():
     assessment = evaluate(
         AssessmentSignals(

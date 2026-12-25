@@ -253,6 +253,7 @@ class Assessment(CreatedAtMixin, Base):
         String(16), nullable=False, default="unknown", server_default="unknown"
     )
     explanation: Mapped[Optional[str]] = mapped_column(Text)
+    decision_details: Mapped[Optional[dict]] = mapped_column(JSON)
     model_version: Mapped[Optional[str]] = mapped_column(String(120))
 
     observation: Mapped[Observation] = relationship(
