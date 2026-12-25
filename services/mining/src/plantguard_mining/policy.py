@@ -58,7 +58,7 @@ class Assessment:
     recommended_actions: tuple[str, ...]
     conflicting_evidence: bool = False
     missing_inputs: tuple[str, ...] = ()
-    policy_version: str = "2.0"
+    policy_version: str = "2.1"
 
 
 IDENTIFICATION_THRESHOLD = 0.80
@@ -69,6 +69,18 @@ def _validated_confidence(value: float) -> float:
     if not 0.0 <= value <= 1.0:
         raise ValueError("confidence must be between 0 and 1")
     return value
+
+
+YELLOWING_CARE = (
+    "Проверьте грунт под поверхностью. Если он мокрый, отложите полив, "
+    "слейте воду из поддона и проверьте сливные отверстия.",
+    "Если грунт просох на нужную для этого вида глубину и горшок стал легче, "
+    "полейте до выхода воды снизу. Слейте излишки.",
+    "Осмотрите листья снизу. Если видны мелкие насекомые или паутинка, "
+    "отставьте растение от остальных и сфотографируйте участок крупно.",
+    "Сравните со снимком через 3 дня. Проверьте, желтеют ли новые листья. "
+    "Если грунт остаётся мокрым и листья вянут, осмотрите корни.",
+)
 
 
 def evaluate(signals: AssessmentSignals) -> Assessment:
@@ -130,7 +142,8 @@ def evaluate(signals: AssessmentSignals) -> Assessment:
     else:
         risk = RiskLevel.UNDETERMINED
 
-    actions = []
+    yellowing = "leaf-yellowing" in visual_codes | text_codes
+    actions = list(YELLOWING_CARE) if yellowing else []
     missing_inputs = []
     if requires_species_confirmation:
         actions.append("Подтвердить вид растения перед видоспецифичной рекомендацией")
@@ -140,16 +153,15 @@ def evaluate(signals: AssessmentSignals) -> Assessment:
         missing_inputs.append("analyzable_photo")
     if signals.photos_comparable is False:
         actions.append("Повторить фотографию при сопоставимом ракурсе и освещении")
-    if humidity_high or "humidity_too_high" in signals.environment_alerts:
-        actions.append("Проверить влажность субстрата и состояние дренажа")
-    if humidity_low or "humidity_too_low" in signals.environment_alerts:
-        actions.append("Проверить, требуется ли растению полив")
+    if not yellowing:
+        if humidity_high or "humidity_too_high" in signals.environment_alerts:
+            actions.append("Проверить влажность субстрата и состояние дренажа")
+        if humidity_low or "humidity_too_low" in signals.environment_alerts:
+            actions.append("Проверить, требуется ли растению полив")
     if temperature_low or temperature_high or any(
         code.startswith("temperature_") for code in signals.environment_alerts
     ):
         actions.append("Сверить температуру у растения с заданным диапазоном")
-    if "leaf-yellowing" in visual_codes | text_codes:
-        actions.append("Проверить влажность субстрата, дренаж и нижнюю сторону листа")
     if "leaf-dark-spots" in visual_codes | text_codes:
         actions.append("Осмотреть обе стороны листа и отметить изменение пятен")
     if "leaf-tissue-damage" in visual_codes | text_codes:

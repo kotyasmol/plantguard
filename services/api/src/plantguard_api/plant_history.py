@@ -28,6 +28,7 @@ from plantguard_mining import (
     calculate_dynamics,
     evaluate,
 )
+from plantguard_mining.policy import YELLOWING_CARE
 from plantguard_mining.ports import (
     ImageReference,
     PhotoComparator,
@@ -1048,6 +1049,17 @@ def get_plant_history(
         key=lambda item: item.created_at,
         reverse=True,
     )
+    results = [StoredAssessmentResult.model_validate(item) for item in assessments]
+    for result in results:
+        details = result.decision_details
+        if details and details.policy_version == "2.0":
+            # Expand the old one-line hint without rewriting the saved assessment.
+            if any(item.code == "leaf-yellowing" for item in details.evidence):
+                details.recommended_actions = list(YELLOWING_CARE) + [
+                    action for action in details.recommended_actions
+                    if not action.startswith("Проверить влажность субстрата")
+                    and action != "Проверить, требуется ли растению полив"
+                ]
     return PlantHistoryResult(
         plant=PlantResult.model_validate(plant),
         observations=[
@@ -1055,5 +1067,5 @@ def get_plant_history(
             for observation in observations
         ],
         care_events=[CareEventResult.model_validate(event) for event in care_events],
-        assessments=[StoredAssessmentResult.model_validate(item) for item in assessments],
+        assessments=results,
     )

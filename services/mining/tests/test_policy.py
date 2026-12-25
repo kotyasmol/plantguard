@@ -55,7 +55,11 @@ def test_extreme_humidity_and_multiple_findings_produce_high_risk():
 
     assert assessment.risk is RiskLevel.HIGH
     assert assessment.requires_species_confirmation is False
-    assert "Проверить влажность субстрата" in assessment.recommended_actions[-1]
+    steps = assessment.recommended_actions
+    assert "мокрый" in steps[0]
+    assert "просох" in steps[1]
+    assert "паутинка" in steps[2]
+    assert "через 3 дня" in steps[3]
 
 
 def test_incomparable_photos_request_another_photo():

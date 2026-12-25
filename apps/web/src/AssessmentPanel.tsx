@@ -76,7 +76,7 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
       part.endsWith("; ") ? "Ограничения: " : "")
     .replace("; не хватает описания изменений", "")
     .trim();
-  const nextAction = assessment.recommended_actions.find(
+  const actions = assessment.recommended_actions.filter(
     action => action !== "Описать замеченные изменения своими словами",
   );
 
@@ -89,10 +89,15 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
         </div>
       </div>
       <p className="assessment-copy">{explanation}</p>
-      {nextAction && (
+      {actions.length > 0 && (
         <div className="next-action">
           <LeafMark />
-          <div><span>Что сделать сейчас</span><strong>{nextAction}</strong></div>
+          <div>
+            <span>Что сделать сейчас</span>
+            <ol>
+              {actions.map(action => <li key={action}>{action}</li>)}
+            </ol>
+          </div>
         </div>
       )}
       {assessment.explanation_source !== "stored" && (

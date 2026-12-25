@@ -28,7 +28,7 @@ const assessment: Assessment = {
   conflicting_evidence: false,
   missing_inputs: [],
   evidence: [{ code: "leaf-yellowing", confidence: 0.8, source: "image:test" }],
-  recommended_actions: ["Проверить влажность грунта"],
+  recommended_actions: ["Проверить влажность грунта", "Осмотреть листья снизу"],
   explanation: "На листе заметно пожелтение.",
   explanation_source: "deterministic",
   policy_version: "2.0",
@@ -109,6 +109,7 @@ describe("workspace components", () => {
     );
 
     expect(screen.getByText("Проверить влажность грунта")).toBeVisible();
+    expect(screen.getByText("Осмотреть листья снизу")).toBeVisible();
     fireEvent.click(screen.getByText("Как получена оценка"));
     expect(screen.getByText("Фото · пожелтение")).toBeVisible();
     expect(screen.getByText("Объяснение — Локальные правила")).toBeVisible();
