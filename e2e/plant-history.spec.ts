@@ -40,6 +40,9 @@ test("owner assesses a plant twice and sees the change over time", async ({ page
     expect((await assessment).ok()).toBe(true);
     await expect(page.locator(".assessment-copy")).toHaveText(/\S/);
     await expect(page.getByText(description, { exact: true }).first()).toBeVisible();
+    if (!retry) {
+      await expect(page.getByText("PlantGuard MLP · локально")).toBeVisible();
+    }
   }
 
   await page.getByRole("button", { name: "Это оно" }).first().click();

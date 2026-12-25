@@ -37,7 +37,9 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
       <div className="species-suggestions-heading">
         <div><span>Возможные виды</span><strong>{identification.needs_review || !identification.recognized
           ? "Не удалось уверенно определить вид" : "Подтвердите вид растения"}</strong></div>
-        <small>{identification.model_version.startsWith("plantnet") ? "широкий каталог" : "локальная модель"}</small>
+        <small>{identification.model_version.startsWith("plantguard-mlp-")
+          ? "PlantGuard MLP · локально"
+          : identification.model_version.startsWith("plantnet") ? "широкий каталог" : "локальная модель"}</small>
       </div>
       <ol>
         {identification.candidates.filter(candidate => candidate.confidence > 0).map((candidate, index) => (
@@ -94,6 +96,9 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
             </ul>
           )}
           <p>Объяснение — {explanationSources[assessment.explanation_source] ?? assessment.explanation_source}</p>
+          {identification?.model_version.startsWith("plantguard-mlp-") && (
+            <p>Распознавание вида — MobileNetV2 + {identification.model_version}</p>
+          )}
           <p>Версия правил — {assessment.policy_version}</p>
         </details>
       )}
