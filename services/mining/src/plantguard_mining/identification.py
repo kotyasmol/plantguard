@@ -1,4 +1,4 @@
-"""Small local k-NN baseline for the supported plant species."""
+"""Local species identification with frozen MobileNetV2 features."""
 
 from __future__ import annotations
 
@@ -195,7 +195,44 @@ def calibrated_scores(scores: dict[str, float], temperature: float) -> dict[str,
     return {label: weight / total for label, weight in weights.items()}
 
 
-class KnnPlantIdentifier:
+class FeaturePlantIdentifier:
+    model_version: str
+    recognition_threshold: float
+    temperature: float = 1.0
+
+    def scores_for_features(self, features: list[float]) -> dict[str, float]:
+        raise NotImplementedError
+
+    def identify_path(self, path: Path) -> IdentificationOutcome:
+        raw = self.scores_for_features(image_features(path))
+        scores = calibrated_scores(raw, self.temperature)
+        supported = sorted(
+            (
+                IdentificationCandidate(
+                    code,
+                    SPECIES_CATALOG[code].common_name,
+                    scores.get(code, 0.0),
+                )
+                for code in SPECIES_CATALOG
+            ),
+            key=lambda candidate: candidate.confidence,
+            reverse=True,
+        )
+        top_label, top_score = max(
+            raw.items(), key=lambda item: item[1], default=("unknown", 0.0)
+        )
+        recognized = top_label in SPECIES_CATALOG and top_score >= self.recognition_threshold
+        return IdentificationOutcome(
+            candidates=tuple(supported[:5]),
+            recognized=recognized,
+            model_version=self.model_version,
+        )
+
+    def identify(self, image: Any) -> IdentificationOutcome:
+        return self.identify_path(Path(image.uri))
+
+
+class KnnPlantIdentifier(FeaturePlantIdentifier):
     def __init__(self, artifact: dict[str, Any]) -> None:
         if artifact.get("schema_version") != 1:
             raise ValueError("unsupported identification model schema")
@@ -249,30 +286,30 @@ class KnnPlantIdentifier:
         total = sum(votes.values()) or 1.0
         return {label: score / total for label, score in votes.items()}
 
-    def identify_path(self, path: Path) -> IdentificationOutcome:
-        raw = self.scores_for_features(image_features(path))
-        scores = calibrated_scores(raw, self.temperature)
-        supported = sorted(
-            (
-                IdentificationCandidate(
-                    code,
-                    SPECIES_CATALOG[code].common_name,
-                    scores.get(code, 0.0),
-                )
-                for code in SPECIES_CATALOG
-            ),
-            key=lambda candidate: candidate.confidence,
-            reverse=True,
-        )
-        top_label, top_score = max(
-            raw.items(), key=lambda item: item[1], default=("unknown", 0.0)
-        )
-        recognized = top_label in SPECIES_CATALOG and top_score >= self.recognition_threshold
-        return IdentificationOutcome(
-            candidates=tuple(supported[:5]),
-            recognized=recognized,
-            model_version=self.model_version,
-        )
 
-    def identify(self, image: Any) -> IdentificationOutcome:
-        return self.identify_path(Path(image.uri))
+class NeuralPlantIdentifier(FeaturePlantIdentifier):
+    """PlantGuard's trained two-layer head. MobileNetV2 is frozen during fitting."""
+
+    def __init__(self) -> None:
+        resource = files("plantguard_mining").joinpath("models/species-head.npz")
+        with resource.open("rb") as stream, np.load(stream, allow_pickle=False) as artifact:
+            self.model_version = str(artifact["version"].item())
+            self.labels = artifact["labels"].tolist()
+            self.recognition_threshold = float(artifact["threshold"].item())
+            self.logit_temperature = float(artifact["temperature"].item())
+            self.mean = artifact["mean"]
+            self.scale = artifact["scale"]
+            self.w1, self.b1 = artifact["w1"], artifact["b1"]
+            self.w2, self.b2 = artifact["w2"], artifact["b2"]
+        if self.labels != sorted([*SPECIES_CATALOG, "unknown"]):
+            raise ValueError("species labels differ from the trained model")
+
+    def scores_for_features(self, features: list[float]) -> dict[str, float]:
+        vector = np.asarray(features, dtype=np.float32)
+        if vector.shape != self.mean.shape or not np.isfinite(vector).all():
+            raise ValueError("invalid MobileNet feature vector")
+        normalized = np.clip((vector - self.mean) / self.scale, -5, 5)
+        hidden = np.maximum(0, normalized @ self.w1 + self.b1)
+        logits = (hidden @ self.w2 + self.b2) / self.logit_temperature
+        weights = np.exp(logits - logits.max())
+        return dict(zip(self.labels, (weights / weights.sum()).tolist()))

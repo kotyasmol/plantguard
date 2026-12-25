@@ -2,7 +2,7 @@ from functools import lru_cache
 
 from plantguard_mining import (
     GroundedExplanationGenerator,
-    KnnPlantIdentifier,
+    NeuralPlantIdentifier,
     PhotoComparatorBaseline,
     RussianSymptomExtractor,
     VisualConditionBaseline,
@@ -27,7 +27,7 @@ def get_photo_link_signer() -> PhotoLinkSigner:
 @lru_cache
 def get_plant_identifier() -> PlantIdentifier:
     settings = get_settings()
-    local = KnnPlantIdentifier.load_default()
+    local = NeuralPlantIdentifier()
     if settings.plantnet_api_key:
         api_key = settings.plantnet_api_key.get_secret_value().strip()
         if api_key:

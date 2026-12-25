@@ -5,6 +5,7 @@ from PIL import Image
 from plantguard_mining.identification import (
     SPECIES_CATALOG,
     KnnPlantIdentifier,
+    NeuralPlantIdentifier,
     calibrated_scores,
     extract_mobilenet_features,
     fit_artifact,
@@ -79,6 +80,37 @@ def test_packaged_calibration_preserves_raw_recognition_decision(monkeypatch, tm
     assert outcome.candidates[0].confidence == pytest.approx(scores["ficus_elastica"], abs=0.0001)
     assert outcome.candidates[0].confidence > identifier.recognition_threshold
     assert not outcome.recognized
+
+
+def test_local_network_uses_packaged_weights_on_cpu(tmp_path, monkeypatch):
+    identifier = NeuralPlantIdentifier()
+    path = tmp_path / "frame.png"
+    Image.new("RGB", (240, 240), color="forestgreen").save(path)
+    monkeypatch.setattr("socket.socket.connect", lambda *_args: pytest.fail("network access"))
+    result = identifier.identify_path(path)
+    assert result.model_version == "plantguard-mlp-1.0"
+    assert len(result.candidates) == 5
+    assert len(identifier.labels) == 9
+    scores = identifier.scores_for_features([0.0] * 1000)
+    assert sum(scores.values()) == pytest.approx(1.0)
+    assert "unknown" in scores
+    with pytest.raises(ValueError, match="feature vector"):
+        identifier.scores_for_features([0.0])
+
+
+@pytest.mark.parametrize(
+    ("leader", "score", "recognized"),
+    [("unknown", 0.75, False), ("crassula_ovata", 0.23, False), ("crassula_ovata", 0.24, True)],
+)
+def test_network_abstains_for_unknown_or_weak_scores(monkeypatch, leader, score, recognized):
+    model = NeuralPlantIdentifier()
+    monkeypatch.setattr("plantguard_mining.identification.image_features", lambda _: [])
+    scores = {label: (1 - score) / (len(model.labels) - 1) for label in model.labels}
+    scores[leader] = score
+    monkeypatch.setattr(model, "scores_for_features", lambda _: scores)
+    outcome = model.identify_path(Path("unused.jpg"))
+    assert outcome.recognized is recognized
+    assert all(item.species_code in SPECIES_CATALOG for item in outcome.candidates)
 
 
 def test_catalog_includes_requested_houseplants():
