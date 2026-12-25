@@ -138,9 +138,6 @@ def evaluate(signals: AssessmentSignals) -> Assessment:
     if not signals.image_analyzable:
         actions.append("Добавить чёткую фотографию выбранного листа при рассеянном свете")
         missing_inputs.append("analyzable_photo")
-    if not signals.text_analyzable:
-        actions.append("Описать замеченные изменения своими словами")
-        missing_inputs.append("symptom_description")
     if signals.photos_comparable is False:
         actions.append("Повторить фотографию при сопоставимом ракурсе и освещении")
     if humidity_high or "humidity_too_high" in signals.environment_alerts:

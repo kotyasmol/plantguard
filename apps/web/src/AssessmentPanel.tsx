@@ -68,6 +68,18 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
     );
   }
 
+  // Earlier observations include the next action and footer in the saved text.
+  const explanation = assessment.explanation
+    .split(" Следующий шаг:")[0]
+    .replace(/Это предварительная оценка по наблюдаемым признакам, а не диагноз специалиста\.$/, "")
+    .replace(/Ограничения: не хватает описания изменений(?:; |\.)/g, (part) =>
+      part.endsWith("; ") ? "Ограничения: " : "")
+    .replace("; не хватает описания изменений", "")
+    .trim();
+  const nextAction = assessment.recommended_actions.find(
+    action => action !== "Описать замеченные изменения своими словами",
+  );
+
   return (
     <section className={`assessment-panel risk-${assessment.risk_level}`}>
       <div className="assessment-heading">
@@ -76,11 +88,11 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
           <span className="risk-tag"><WarningIcon />{riskCopy[assessment.risk_level]}</span>
         </div>
       </div>
-      <p className="assessment-copy">{assessment.explanation}</p>
-      {assessment.recommended_actions.length > 0 && (
+      <p className="assessment-copy">{explanation}</p>
+      {nextAction && (
         <div className="next-action">
           <LeafMark />
-          <div><span>Что сделать сейчас</span><strong>{assessment.recommended_actions[0]}</strong></div>
+          <div><span>Что сделать сейчас</span><strong>{nextAction}</strong></div>
         </div>
       )}
       {assessment.explanation_source !== "stored" && (
@@ -103,7 +115,6 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
         </details>
       )}
       {suggestions}
-      <p className="assessment-disclaimer">Предварительная оценка, не диагноз специалиста</p>
     </section>
   );
 }

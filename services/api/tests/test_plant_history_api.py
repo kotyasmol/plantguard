@@ -974,5 +974,5 @@ def test_decision_support_combines_signals_and_persists_assessment(
         ).all()
     assert assessment is not None
     assert assessment.risk_level == expected_risk
-    assert "не диагноз" in assessment.explanation
+    assert "диагноз" not in assessment.explanation
     assert len(events) == 1

@@ -213,7 +213,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .assessment-details summary { color: var(--mint); cursor: pointer; }
 .assessment-details ul { padding-left: 20px; }
 .assessment-details p { margin: 4px 0; }
-.assessment-disclaimer { margin: 22px 0 0; color: rgba(242, 242, 238, .68); font-size: 12px; }
+
 .environment-strip { display: flex; align-items: center; gap: 0; margin-top: 16px; padding: 15px 18px; border-radius: 18px; }
 .environment-strip > div { display: flex; min-height: 45px; align-items: center; gap: 10px; padding: 0 22px; border-right: 1px solid var(--line); }
 .environment-strip > div:first-child { padding-left: 5px; }

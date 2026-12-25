@@ -18,7 +18,8 @@ def test_deterministic_explanation_only_uses_grounded_facts():
 
     assert result.source == "deterministic"
     assert "пожелтение" in result.text
-    assert "не диагноз" in result.text
+    assert "диагноз" not in result.text
+    assert "не хватает описания" not in result.text
 
 
 def test_valid_structured_plan_is_rendered_without_free_model_text():

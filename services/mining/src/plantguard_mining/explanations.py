@@ -31,7 +31,6 @@ EVIDENCE_TEXT = {
 MISSING_TEXT = {
     "confirmed_species": "вид растения не подтверждён",
     "analyzable_photo": "не хватает подходящей фотографии",
-    "symptom_description": "не хватает описания изменений",
 }
 
 
@@ -88,9 +87,6 @@ def render_explanation(context: ExplanationContext, plan: ExplanationPlan) -> st
         sentences.append("Ограничения: " + "; ".join(dict.fromkeys(missing)) + ".")
     if plan.recommended_actions:
         sentences.append("Следующий шаг: " + plan.recommended_actions[0].rstrip(".") + ".")
-    sentences.append(
-        "Это предварительная оценка по наблюдаемым признакам, а не диагноз специалиста."
-    )
     return " ".join(sentences)
 
 
