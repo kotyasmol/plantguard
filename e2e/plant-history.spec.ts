@@ -56,4 +56,9 @@ test("owner assesses a plant twice and sees the change over time", async ({ page
   await expect(page.getByText("подтверждён", { exact: true })).toBeVisible();
   await expect(page.getByText("2 снимка", { exact: true })).toBeVisible();
   await expect(page.locator(".assessment-copy")).toHaveText(/\S/);
+  await page.getByText("Как получена оценка").click();
+  await expect(page.getByText(/Версия правил/)).toBeVisible();
+  await expect(page.getByText(/Объяснение —/)).toBeVisible();
+  const token = await page.evaluate(() => localStorage.getItem("plantguard_access_token"));
+  await page.request.delete("/api/v1/users/me", { headers: { Authorization: `Bearer ${token}` } });
 });

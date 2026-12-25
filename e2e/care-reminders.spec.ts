@@ -52,4 +52,21 @@ test("mobile owner records watering and disables feeding independently", async (
   await expect(panel.getByText(/Следующий срок/)).toBeVisible();
   expect(Date.parse(await panel.locator("time").getAttribute("datetime") ?? "")).toBe(expectedDue);
   await expect(panel.getByRole("button", { name: "Подкормлено" })).toHaveCount(0);
+
+  const collection = page.getByRole("button", { name: "Растения", exact: true });
+  await collection.tap();
+  await page.getByRole("button", { name: "Добавить новое растение" }).tap();
+  await page.getByLabel("Название растения").fill("Кислица");
+  await page.getByRole("main").getByRole("button", { name: "Добавить растение" }).tap();
+  await expect(page.getByRole("heading", { name: "Кислица" })).toBeVisible();
+  await collection.tap();
+  await page.getByRole("button", { name: "Открыть карточку Фикус" }).tap();
+  await expect(page.getByRole("heading", { name: "Фикус" })).toBeVisible();
+  await collection.tap();
+  await page.getByRole("button", { name: "Выйти из профиля" }).tap();
+  await expect(page.getByRole("button", { name: "Начать наблюдение" })).toBeVisible();
+  const login = await request.post("/api/v1/sessions", { data: { email, password } });
+  expect(login.ok()).toBeTruthy();
+  const currentHeaders = { Authorization: `Bearer ${(await login.json()).access_token}` };
+  expect((await request.delete("/api/v1/users/me", { headers: currentHeaders })).status()).toBe(204);
 });

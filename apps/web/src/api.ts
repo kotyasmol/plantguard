@@ -74,6 +74,7 @@ export type PlantHistory = {
 };
 
 export type StoredAssessment = {
+  decision_details?: Pick<Assessment, "evidence" | "recommended_actions" | "explanation_source" | "policy_version"> | null;
   id: string;
   observation_id: string;
   status: string;

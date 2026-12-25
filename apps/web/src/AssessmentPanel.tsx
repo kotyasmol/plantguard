@@ -16,6 +16,21 @@ type Props = {
   onConfirm: (candidate: SpeciesCandidate | null) => Promise<void>;
 };
 
+const explanationSources: Record<string, string> = {
+  deterministic: "Локальные правила",
+  "deterministic-fallback": "Локальные правила после сбоя языковой модели",
+  "llm-structured": "Языковая модель и проверка по правилам",
+};
+
+const evidenceSources: Record<string, string> = { image: "Фото", text: "Описание" };
+const findingNames: Record<string, string> = {
+  "leaf-yellowing": "пожелтение",
+  "leaf-dark-spots": "тёмные участки или пятна",
+  "leaf-tissue-damage": "повреждение ткани листа",
+  "leaf-drop": "опадение листьев",
+  "leaf-wilting": "увядание",
+};
+
 export function AssessmentPanel({ assessment, identification, speciesConfirmed, confirming, onConfirm }: Props) {
   const suggestions = identification && !speciesConfirmed && (
     <div className="species-suggestions">
@@ -65,6 +80,22 @@ export function AssessmentPanel({ assessment, identification, speciesConfirmed, 
           <LeafMark />
           <div><span>Что сделать сейчас</span><strong>{assessment.recommended_actions[0]}</strong></div>
         </div>
+      )}
+      {assessment.explanation_source !== "stored" && (
+        <details className="assessment-details">
+          <summary>Как получена оценка</summary>
+          {assessment.evidence.length > 0 && (
+            <ul>
+              {assessment.evidence.map(item => (
+                <li key={`${item.source}:${item.code}`}>
+                  {evidenceSources[item.source.split(":")[0]] ?? item.source} · {findingNames[item.code] ?? item.code}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p>Объяснение — {explanationSources[assessment.explanation_source] ?? assessment.explanation_source}</p>
+          <p>Версия правил — {assessment.policy_version}</p>
+        </details>
       )}
       {suggestions}
       <p className="assessment-disclaimer">Предварительная оценка, не диагноз специалиста</p>

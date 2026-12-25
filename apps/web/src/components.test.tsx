@@ -109,6 +109,9 @@ describe("workspace components", () => {
     );
 
     expect(screen.getByText("Проверить влажность грунта")).toBeVisible();
+    fireEvent.click(screen.getByText("Как получена оценка"));
+    expect(screen.getByText("Фото · пожелтение")).toBeVisible();
+    expect(screen.getByText("Объяснение — Локальные правила")).toBeVisible();
     expect(screen.getByText("широкий каталог")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Это оно" }));
     expect(onConfirm).toHaveBeenCalledWith(identification.candidates[0]);
@@ -166,7 +169,8 @@ describe("workspace components", () => {
           onAddObservation={onAddObservation}
           onLogout={onLogout}
         />
-        <MobileNav onAddPlant={onAddPlant} onAddObservation={onAddObservation} />
+        <MobileNav plants={[plant]} selectedId={plant.id} onSelect={onSelect} onLogout={onLogout}
+          onAddPlant={onAddPlant} onAddObservation={onAddObservation} />
       </>,
     );
 

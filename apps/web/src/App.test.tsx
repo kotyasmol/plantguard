@@ -524,6 +524,52 @@ describe("PlantGuard workflow", () => {
     expect(screen.getByText("Лист поник")).toBeVisible();
   });
 
+  it("offers a retry instead of an empty page when history fails", async () => {
+    localStorage.setItem("plantguard_access_token", "secret-token");
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      if (String(input).endsWith("/plants")) return json([plant]);
+      if (String(input).endsWith("/alerts")) return json([]);
+      return json({ detail: "История недоступна" }, false, 503);
+    }));
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("История недоступна");
+    expect(screen.getByRole("button", { name: "Повторить" })).toBeVisible();
+  });
+
+  it("discards analysis that finishes after the owner has switched plants", async () => {
+    localStorage.setItem("plantguard_access_token", "secret-token");
+    const second = { ...plant, id: "other", nickname: "Фикус" };
+    const saved = observation("saved", "2026-11-24T12:00:00Z", "Поник лист");
+    let finish!: (response: Response) => void;
+    const analysis = new Promise<Response>(resolve => { finish = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.endsWith("/plants")) return json([plant, second]);
+      if (path.endsWith("/alerts")) return json([]);
+      if (path.endsWith("/care-schedule")) return json(emptySchedule);
+      if (path.endsWith(`/${plant.id}/history`)) return json(emptyHistory);
+      if (path.endsWith(`/${second.id}/history`)) return json({ ...emptyHistory, plant: second });
+      if (path.endsWith("/observations")) return json(saved);
+      if (path.endsWith("/assess")) return analysis;
+      return json({ detail: "Ошибка анализа первого растения" }, false);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findByRole("heading", { name: plant.nickname });
+    fireEvent.click(screen.getAllByRole("button", { name: /новое наблюдение/i })[0]);
+    fireEvent.change(screen.getByLabelText(/добавьте фотографию листа/i), {
+      target: { files: [new File(["image"], "leaf.jpg", { type: "image/jpeg" })] },
+    });
+    fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: second.nickname }));
+    await screen.findByRole("heading", { name: second.nickname });
+    await act(async () => finish(await json({ detail: "Ошибка анализа" }, false)));
+    expect(screen.getByRole("heading", { name: second.nickname })).toBeVisible();
+    expect(screen.queryByText(/Ошибка анализа/)).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith(`/${plant.id}/history`))).toHaveLength(1);
+  });
+
   it("ignores a stale history response after switching plants", async () => {
     localStorage.setItem("plantguard_access_token", "secret-token");
     const secondPlant = { ...plant, id: "plant-2", nickname: "Калатея" };

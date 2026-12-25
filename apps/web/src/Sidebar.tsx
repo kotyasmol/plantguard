@@ -54,12 +54,27 @@ export function Sidebar({ plants, selectedId, onSelect, onAddPlant, onAddObserva
   );
 }
 
-export function MobileNav({ onAddObservation, onAddPlant, children, onHome, alertsOpen }: Pick<Props, "onAddObservation" | "onAddPlant" | "children" | "onHome" | "alertsOpen">) {
+export function MobileNav({
+  onAddObservation, onAddPlant, children, onHome, alertsOpen, plants, selectedId, onSelect, onLogout,
+}: Props) {
   return (
     <nav className="mobile-nav" aria-label="Мобильная навигация">
       <button className={alertsOpen ? "" : "active"} type="button" onClick={onHome}><HomeIcon /><span>Главная</span></button>
-      <button type="button" onClick={onAddPlant}><PlantIcon /><span>Растения</span></button>
-      <button type="button" onClick={onAddObservation}><CameraIcon /><span>Снимок</span></button>
+      <button type="button" popoverTarget="mobile-plants"><PlantIcon /><span>Растения</span></button>
+      <section id="mobile-plants" className="mobile-plants" popover="auto" aria-label="Коллекция">
+        <h2>Мои растения</h2>
+        {plants.map(plant => (
+          <button type="button" key={plant.id} aria-label={`Открыть карточку ${plant.nickname}`} aria-pressed={selectedId === plant.id}
+            popoverTarget="mobile-plants" popoverTargetAction="hide" onClick={() => onSelect(plant.id)}>
+            <PlantIcon />{plant.nickname}
+          </button>
+        ))}
+        <button type="button" popoverTarget="mobile-plants" popoverTargetAction="hide" onClick={onAddPlant}>
+          <PlusIcon />Добавить новое растение
+        </button>
+        <button type="button" onClick={onLogout}><LogoutIcon />Выйти из профиля</button>
+      </section>
+      <button type="button" disabled={!selectedId} onClick={onAddObservation}><CameraIcon /><span>Снимок</span></button>
       {children}
     </nav>
   );

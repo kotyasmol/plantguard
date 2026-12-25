@@ -39,7 +39,8 @@ const TOKEN_KEY = "plantguard_access_token";
 const PLANT_KEY = "plantguard_selected_plant";
 
 function restoredAssessment(history: PlantHistory): Assessment | null {
-  const stored = history.assessments[0];
+  const latest = history.observations[0];
+  const stored = latest && history.assessments.find(item => item.observation_id === latest.id);
   if (!stored?.explanation) return null;
   return {
     assessment_id: stored.id,
@@ -60,6 +61,7 @@ function restoredAssessment(history: PlantHistory): Assessment | null {
     explanation_source: "stored",
     policy_version: "stored",
     model_version: stored.model_version ?? "stored",
+    ...stored.decision_details,
   };
 }
 
@@ -88,6 +90,8 @@ export function App() {
   const [readingAlert, setReadingAlert] = useState<string | null>(null);
   const [alertsRevision, refreshAlerts] = useState(0);
   const currentSession = useRef(token);
+  const currentPlant = useRef(selectedId);
+  useEffect(() => { currentPlant.current = selectedId; }, [selectedId]);
 
   useEffect(() => {
     currentSession.current = token;
@@ -288,6 +292,10 @@ export function App() {
         : Promise.resolve<Dynamics | null>(null),
     ]);
 
+    if (currentSession.current !== token || currentPlant.current !== selectedId) {
+      setPending(false);
+      return;
+    }
     const rejectedResults = [identificationResult, assessmentResult, dynamicsResult]
       .filter((result): result is PromiseRejectedResult => result.status === "rejected");
     const authenticationError = rejectedResults
@@ -310,6 +318,10 @@ export function App() {
 
     try {
       const nextHistory = await loadHistory(token, selectedId);
+      if (currentSession.current !== token || currentPlant.current !== selectedId) {
+        setPending(false);
+        return;
+      }
       setHistory(nextHistory);
       setPlants((items) => items.map((item) => item.id === selectedId ? nextHistory.plant : item));
       if (assessmentResult.status === "rejected") setAssessment(restoredAssessment(nextHistory));
@@ -377,6 +389,8 @@ export function App() {
     setSelectedId(null);
     setHistory(null);
     setAssessment(null);
+    setShowObservation(false);
+    setShowCreatePlant(false);
     setError(null);
   }
 
@@ -385,13 +399,18 @@ export function App() {
   const unread = alerts.filter((item) => !item.acknowledged_at).length;
   const alertsButton = (
     <button className={alertsOpen ? "nav-item active" : "nav-item"} aria-pressed={alertsOpen}
-      onClick={openAlerts}>
+      aria-label={unread ? `Уведомления ${unread}` : "Уведомления"} onClick={openAlerts}>
       <WarningIcon /><span>Уведомления{unread > 0 && <b className="alert-count"> {unread}</b>}</span>
     </button>
   );
   function openAlerts() { setTodayOpen(false); setAlertsOpen(true); refreshAlerts(v => v + 1); }
   function openToday() { setTodayOpen(true); setAlertsOpen(false); refreshAlerts(v => v + 1); }
   function openCreatePlant() { setTodayOpen(false); setAlertsOpen(false); setShowCreatePlant(true); }
+  function openHome() {
+    setTodayOpen(false);
+    setAlertsOpen(false);
+    if (plants.length) setShowCreatePlant(false);
+  }
   const todayButton = <button className={todayOpen ? "nav-item active" : "nav-item"} onClick={openToday}
     aria-pressed={todayOpen}><LeafMark /><span>Сегодня</span></button>;
 
@@ -402,9 +421,9 @@ export function App() {
         selectedId={selectedId}
         onSelect={selectPlant}
         onAddPlant={openCreatePlant}
-        onHome={() => { setTodayOpen(false); setAlertsOpen(false); }}
+        onHome={openHome}
         alertsOpen={alertsOpen || todayOpen}
-        onAddObservation={() => selectedId && setShowObservation(true)}
+        onAddObservation={() => selectedId && selectedId === history?.plant.id && setShowObservation(true)}
         onLogout={logout}
       >{todayButton}{alertsButton}</Sidebar>
       {todayOpen ? <Today token={token} plants={plants} alerts={alerts} onPlant={selectPlant} onAlerts={openAlerts}
@@ -415,9 +434,9 @@ export function App() {
           onChart={item => { selectPlant(item.plant_id); setChartAlert(item); }} />
       ) : loading && !history && !showCreatePlant ? (
         <main className="loading-stage"><LeafMark /><span>Загружаем пространство…</span></main>
-      ) : showCreatePlant || plants.length === 0 ? (
+      ) : showCreatePlant || (plants.length === 0 && !error) ? (
         <CreatePlant hasPlants={plants.length > 0} pending={pending} error={error} onCreate={addPlant} onCancel={() => setShowCreatePlant(false)} />
-      ) : history ? (
+      ) : history && history.plant.id === selectedId ? (
         <PlantWorkspace
           history={history}
           assessment={assessment}
@@ -437,9 +456,14 @@ export function App() {
           <CareReminders key={`care-${history.plant.id}`} token={token} plantId={history.plant.id}
             eventCount={history.care_events.length} pending={carePending} onCare={addCare} />
         </PlantWorkspace>
-      ) : null}
-      {error && history && !showObservation && <div className="global-error" role="alert">{error}<button onClick={() => setError(null)} aria-label="Закрыть">×</button></div>}
-      {showObservation && history && (
+      ) : error ? (
+        <main className="loading-stage" role="alert">
+          <span>{error}</span>
+          <button className="button button-outline" onClick={() => window.location.reload()}>Повторить</button>
+        </main>
+      ) : <main className="loading-stage" role="status">Загружаем карточку…</main>}
+      {error && history && history.plant.id === selectedId && !showObservation && <div className="global-error" role="alert">{error}<button onClick={() => setError(null)} aria-label="Закрыть">×</button></div>}
+      {showObservation && history && history.plant.id === selectedId && (
         <ObservationComposer
           plantName={history.plant.nickname}
           pending={pending}
@@ -448,7 +472,8 @@ export function App() {
           onSubmit={addObservation}
         />
       )}
-      <MobileNav alertsOpen={alertsOpen || todayOpen} onHome={() => { setTodayOpen(false); setAlertsOpen(false); }} onAddPlant={openCreatePlant}
+      <MobileNav plants={plants} selectedId={history?.plant.id === selectedId ? selectedId : null}
+        onSelect={selectPlant} onLogout={logout} alertsOpen={alertsOpen || todayOpen} onHome={openHome} onAddPlant={openCreatePlant}
         onAddObservation={() => selectedId && setShowObservation(true)}>{todayButton}{alertsButton}</MobileNav>
     </div>
   );
