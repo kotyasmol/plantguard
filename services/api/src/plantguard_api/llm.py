@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict
 from urllib.request import Request, urlopen
 
-from plantguard_mining.explanations import ExplanationContext, ExplanationPlan
+from plantguard_mining.explanations import ExplanationContext, ExplanationPlan, default_plan
 
 SYSTEM_PROMPT = """You order already verified facts for a plant-care explanation.
 Return JSON only with keys summary_code, evidence_codes, recommended_actions.
@@ -31,7 +31,13 @@ class CompatibleExplanationPlanner:
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {
                         "role": "user",
-                        "content": json.dumps(asdict(context), ensure_ascii=False),
+                        "content": json.dumps(
+                            {
+                                "context": asdict(context),
+                                "allowed_plan": asdict(default_plan(context)),
+                            },
+                            ensure_ascii=False,
+                        ),
                     },
                 ],
             }

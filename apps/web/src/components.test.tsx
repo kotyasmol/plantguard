@@ -150,7 +150,7 @@ describe("workspace components", () => {
     fireEvent.click(screen.getByRole("button", { name: "Добавить в историю" }));
 
     await waitFor(() => expect(onCare).toHaveBeenCalledWith("repotted", "Новый грунт"));
-    expect(screen.getByLabelText("Комментарий")).toHaveValue("");
+    await waitFor(() => expect(screen.getByLabelText("Комментарий")).toHaveValue(""));
     expect(screen.getByText("История появится после первого наблюдения.")).toBeVisible();
   });
 

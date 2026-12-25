@@ -68,6 +68,9 @@ def test_compatible_planner_sends_grounded_context_and_parses_plan(monkeypatch):
     assert captured["authorization"] == "Bearer secret"
     assert captured["timeout"] == 3.5
     assert captured["body"]["model"] == "test-model"
+    prompt = json.loads(captured["body"]["messages"][1]["content"])
+    assert prompt["allowed_plan"]["summary_code"] == "attention"
+    assert prompt["context"]["risk_level"] == "medium"
     assert plan.evidence_codes == ("leaf-yellowing",)
     assert plan.recommended_actions == ("Проверить влажность грунта",)
 
